@@ -612,7 +612,7 @@
 }
 
 @media screen{
- .wizard-footer #wizardCopySectionSummary{border:1px solid #99b9a2;background:#eaf4ec;color:#214e3b}
+ .wizard-footer #wizardCopySectionSummary,#copyFinalSummary{border:1px solid #99b9a2;background:#eaf4ec;color:#214e3b}
  .wizard-footer #wizardCopySectionSummary[hidden]{display:none!important}
 }
 
@@ -2311,7 +2311,7 @@
   <button type="button" class="wizard-reset-all" id="kgdResetConfirm">Evet, bütün KGD'yi sıfırla</button>
  </div>
 </dialog>
-<p class="wizard-privacy"><strong>Önemli:</strong> Geçici taslak yalnızca bu tarayıcı sekmesinde saklanır; sayfa yenilense de korunur. Bu bir klinik kayıt sistemi değildir. Gerçek hasta kimlik veya sağlık verilerini girmeyiniz.</p></aside><div class="kgd-workspace-content" id="kgdWorkspaceContent"><div id="fullFields"></div><div id="sections"></div><div id="extraScales"></div><div id="fullGds"></div><section class="panel summary result-summary" id="summary"></section><article id="printSheet" aria-label="A4 KGD özeti"></article><div id="wizardFooter" class="wizard-footer no-print" aria-label="Bölüm gezinme ve kayıt işlemleri"><button class="btn alt" id="wizardBack" type="button">← Önceki</button><button class="btn alt" id="wizardSave" type="button">Taslağı Kaydet</button><button class="btn alt" id="wizardPrintSection" type="button">Bu Sekmenin Özetini Yazdır / PDF</button><button class="btn alt" id="wizardCopySectionSummary" type="button">Özet Metnini Kopyala</button><button class="btn alt" id="wizardPrintSectionDetailed" type="button">Bu Sekmeyi Detaylı Yazdır / PDF</button><button class="btn" id="wizardNext" type="button">Kaydet ve Devam Et →</button><button class="wizard-delete" id="wizardClear" type="button">Geçici Taslağı Sil</button></div><div class="actions no-print" id="finalActions"><button class="btn" id="printFinal">Tüm KGD — Özet Yazdır / PDF</button><button class="btn alt" id="printFinalDetailed" type="button">Tüm KGD — Detaylı Yazdır / PDF</button><button class="btn alt" id="emailFinal">E-posta ile anonim puan özeti</button></div><p class="optional-note">E-posta sadece tamamlanan ölçeklerin anonim toplamlarını içerir. Kimlik veya klinik notlar e-postaya eklenmez.</p></div></div></main><script src="form-output.js?v=20261118-1"></script>
+<p class="wizard-privacy"><strong>Önemli:</strong> Geçici taslak yalnızca bu tarayıcı sekmesinde saklanır; sayfa yenilense de korunur. Bu bir klinik kayıt sistemi değildir. Gerçek hasta kimlik veya sağlık verilerini girmeyiniz.</p></aside><div class="kgd-workspace-content" id="kgdWorkspaceContent"><div id="fullFields"></div><div id="sections"></div><div id="extraScales"></div><div id="fullGds"></div><section class="panel summary result-summary" id="summary"></section><article id="printSheet" aria-label="A4 KGD özeti"></article><div id="wizardFooter" class="wizard-footer no-print" aria-label="Bölüm gezinme ve kayıt işlemleri"><button class="btn alt" id="wizardBack" type="button">← Önceki</button><button class="btn alt" id="wizardSave" type="button">Taslağı Kaydet</button><button class="btn alt" id="wizardPrintSection" type="button">Bu Sekmenin Özetini Yazdır / PDF</button><button class="btn alt" id="wizardCopySectionSummary" type="button">Bu Sekmenin Özetini Kopyala</button><button class="btn alt" id="wizardPrintSectionDetailed" type="button">Bu Sekmeyi Detaylı Yazdır / PDF</button><button class="btn" id="wizardNext" type="button">Kaydet ve Devam Et →</button><button class="wizard-delete" id="wizardClear" type="button">Geçici Taslağı Sil</button></div><div class="actions no-print" id="finalActions"><button class="btn" id="printFinal">Tüm KGD — Özet Yazdır / PDF</button><button class="btn alt" id="copyFinalSummary" type="button">Tüm KGD — Özet Kopyala</button><button class="btn alt" id="printFinalDetailed" type="button">Tüm KGD — Detaylı Yazdır / PDF</button><button class="btn alt" id="emailFinal">E-posta ile anonim puan özeti</button></div><p class="optional-note">E-posta sadece tamamlanan ölçeklerin anonim toplamlarını içerir. Kimlik veya klinik notlar e-postaya eklenmez.</p></div></div></main><script src="form-output.js?v=20261118-1"></script>
 <script>
 let kgdPrintFileMode="Özet";
 FormOutput.configurePrint(()=>({date:moreText.clinical_0_2,name:moreText.clinical_0_0,
@@ -5853,15 +5853,20 @@ function kgdSectionSummaryPlainText(step){
  if(!Number.isInteger(step)||step<0||step>=wizardGroups.length-1)return "";
  const buffer=document.createElement("div");
  buffer.innerHTML=kgdShortPrintStep(step,true);
- return [...buffer.querySelectorAll(".compact-inline-text")].map(node=>
-  node.textContent.replace(/\s+/gu," ").trim()).filter(Boolean).join("\n");
+ return kgdClipboardLines(buffer).join("\n");
+}
+function kgdClipboardLines(buffer){
+ return [...buffer.querySelectorAll(".compact-inline-text,.kgd-physical-diagnoses .kgd-physical-line")].map(node=>
+  node.textContent.replace(/\s+/gu," ").trim()).filter(Boolean);
 }
 async function copyKGDSectionSummary(step){
- const text=kgdSectionSummaryPlainText(step);
- if(!text){alert("Bu sekmede kopyalanacak özet bilgisi henüz yok.");return;}
+ return copyKGDSummaryText(kgdSectionSummaryPlainText(step),"wizardCopySectionSummary","Bu sekmede kopyalanacak özet bilgisi henüz yok.");
+}
+async function copyKGDSummaryText(text,buttonId,emptyMessage){
+ if(!text){alert(emptyMessage);return;}
  const success=await FormOutput.copySummary(text);
  if(success){
-  const button=$("wizardCopySectionSummary");
+  const button=$(buttonId);
   if(button)button.textContent="✓ Özet kopyalandı";
  }else{
   window.prompt("Özeti seçip kopyalayabilirsiniz:",FormOutput.cleanSummary(text));
@@ -5896,6 +5901,22 @@ function kgdScreeningCompactSummary(){
  }).filter(Boolean);
  return lines.length?'<section class="compact-section kgd-screening-summary"><h3>KGD Tarama Anketi</h3>'+
   lines.join('')+'</section>':"";
+}
+/* Use the same sections and screening grouping as the printed full summary,
+   with the existing inline representation for paste-friendly plain text. */
+function kgdFullSummaryPlainText(){
+ const buffer=document.createElement("div");
+ buffer.innerHTML=wizardGroups.slice(0,4).map((_,i)=>kgdShortPrintStep(i,true)).join("")+
+  kgdScreeningCompactSummary()+kgdShortPrintStep(9,true);
+ return [...buffer.querySelectorAll("section.compact-section")].map(section=>{
+  const lines=kgdClipboardLines(section);
+  if(!lines.length)return "";
+  const heading=section.querySelector("h3")?.textContent.trim();
+  return [heading,...lines].filter(Boolean).join("\n");
+ }).filter(Boolean).join("\n\n");
+}
+async function copyKGDAllSummary(){
+ return copyKGDSummaryText(kgdFullSummaryPlainText(),"copyFinalSummary","Kopyalanacak KGD özeti henüz yok.");
 }
 function printKGD(step,style){
  summarize();
@@ -6103,7 +6124,8 @@ function renderWizardTabs(){
  back.disabled=wizardStep===0;next.disabled=wizardStep===wizardGroups.length-1;
  back.textContent="← Önceki";next.textContent="Kaydet ve Devam Et →";
  $("wizardSave").textContent="Taslağı Kaydet";
- $("wizardCopySectionSummary").textContent="Özet Metnini Kopyala";
+ $("wizardCopySectionSummary").textContent="Bu Sekmenin Özetini Kopyala";
+ $("copyFinalSummary").textContent="Tüm KGD — Özet Kopyala";
  $("wizardPrintSection").hidden=wizardStep===wizardGroups.length-1;
  $("wizardCopySectionSummary").hidden=wizardStep===wizardGroups.length-1;
  $("wizardPrintSectionDetailed").hidden=wizardStep===wizardGroups.length-1;
@@ -6317,7 +6339,7 @@ function offerFirstVisitImport(){
  }else discard();
 }
 
-$("printFinal").onclick=()=>printKGD(null,"summary");$("printFinalDetailed").onclick=()=>printKGD(null,"detailed");$("emailFinal").onclick=emailOnly;
+$("printFinal").onclick=()=>printKGD(null,"summary");$("copyFinalSummary").onclick=copyKGDAllSummary;$("printFinalDetailed").onclick=()=>printKGD(null,"detailed");$("emailFinal").onclick=emailOnly;
 const loadedKGDDraft=readKGDDraft();restoreKGDDraft(loadedKGDDraft);render();applyScaleValues(draftScales);fullRender();reorderClinicalSections();installEqHealthVAS();syncMNAAnthropometry();initMNAControls();summarize();initKGDWizard();showFirstVisitImportNotice();offerFirstVisitImport();
 
 </script><script src="kgd-export/schema.js"></script><script src="kgd-export/formats.js"></script><script src="kgd-export/export.js"></script></body></html>

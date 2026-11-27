@@ -36,6 +36,28 @@ async function run(file){
  }else{
   w.eval("moreText.clinical_0_0='Çağrı Öztürk';moreText.clinical_0_2='18.11.2026';moreText.clinical_1_0='158';moreText.clinical_1_1='68';");
   await w.eval('copyKGDSectionSummary(0)');assert(copied.includes('Çağrı'));assert(!copied.includes('|'));
+  if(file==='tools/kgd.html'){
+   const get=id=>w.document.getElementById(id);
+   for(let i=0;i<10;i++){
+    w.eval(`showWizardStep(${i})`);
+    assert(!get('wizardCopySectionSummary').hidden,`Copy button missing on tab ${i+1}`);
+    assert(!get('wizardPrintSection').hidden);
+    assert(get('finalActions').classList.contains('wizard-hidden'));
+   }
+   w.eval("moreText.clinical_0_4='Kadın';moreText.clinical_1_2='42';moreText.clinical_1_3='36';moreText.clinical_1_10='12';moreText.clinical_1_16='20';");
+   await w.eval('copyKGDSectionSummary(9)');
+   assert(copied.includes('Kesin Sarkopeni:')&&copied.includes('Ciddi Sarkopeni:')&&copied.includes('Sarkopenik Obezite (SMM/W):'));
+   assert(!copied.includes('Çağrı'),'Section copy should not include unrelated tabs');
+   w.eval('showWizardStep(10)');
+   assert(get('wizardCopySectionSummary').hidden);
+   assert(!get('finalActions').classList.contains('wizard-hidden'));
+   assert(get('copyFinalSummary').textContent.includes('Özet Kopyala'));
+   get('copyFinalSummary').click();await new Promise(r=>setTimeout(r,20));
+   assert(copied.includes('Sosyal Öykü')&&copied.includes('Çağrı')&&copied.includes('Fiziksel Performans'));
+   assert(copied.includes('Kesin Sarkopeni:')&&!copied.includes('|'));
+   assert(get('copyFinalSummary').textContent.includes('kopyalandı'));
+  }
+
  }
  const original=w.document.title;w.FormOutput.print();assert.equal(w.document.title,original);
  const nativePrint=w.print;w.print=()=>{assert.equal(w.document.title,expectedTitle);throw Error('print unavailable');};assert.throws(()=>w.FormOutput.print(),/print unavailable/);assert.equal(w.document.title,original);w.print=nativePrint;
