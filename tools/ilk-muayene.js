@@ -1275,24 +1275,169 @@ function summarySections(i){
   items:summarizedBlockItems(block)
  })).filter(section=>section.items.length);
 }
-function summaryAsText(i=null){
- const indices=i===null?[0,1,2,3]:[i];
- const lines=["İTF Geriatri — Online İlk Muayene Formu",
-  i===null?"BÜTÜN FORM ÖZETİ":(i+1)+". SEKME ÖZETİ — "+LABELS[i],
-  "Hazırlanma: "+new Date().toLocaleString("tr-TR")];
- const name=byId("ad")?.value.trim()||"",protocol=byId("proto")?.value.trim()||"";
- const date=byId("basvuru")?.value||"";
- if(name)lines.push("Hasta: "+name);
- if(protocol)lines.push("Protokol: "+protocol);
- if(date)lines.push("Başvuru: "+formatSummaryValue(date,"date"));
- for(const num of indices){
-  const sections=summarySections(num);
-  if(i===null)lines.push("","\u2501 ".repeat(4)+(num+1)+". "+LABELS[num]+" \u2501".repeat(4));
-  if(!sections.length){lines.push("Değerlendirme girilmemiş.");continue;}
-  for(const section of sections)lines.push("","— "+section.title+" —",...section.items.map(item=>"• "+item));
+// Probel clipboard output only. Keep the screen summary and print formats unchanged.
+// Unanswered fields must never be turned into negative clinical findings.
+function compactValue(value){
+ const text=String(value??"").trim();
+ const lower=text.toLocaleLowerCase("tr-TR");
+ if(["yok","negatif","hayır","-"].includes(lower))return "-";
+ if(["var","pozitif","evet","+"].includes(lower))return "+";
+ return text;
+}
+function compactPair(label,value,attached=false){
+ const v=compactValue(value);
+ return !v?"":v==="+"||v==="-"?label+(attached?"":":")+v:label+": "+v;
+}
+function compactRaw(id){return byId(id)?.value.trim()||"";}
+function compactGroup(label,items){
+ const values=items.filter(Boolean);
+ return values.length?label+": "+values.join(", "):"";
+}
+function compactNote(label,id){
+ const note=compactRaw(id);
+ return note?label+": "+note:"";
+}
+function compactEntryLine(label,values,note){
+ // The form has no explicit none/not assessed toggle for these lists.
+ // An entirely empty list is omitted rather than asserted negative.
+ const entries=values.filter(Boolean);
+ const value=entries.length?entries.join(", "):"";
+ const line=value?label+(value==="+"||value==="-"?":":": ")+value:"";
+ if(!line&&["-","+"].includes(compactValue(note)))return compactPair(label,note);
+ return [line,note?(line?"Ek not: "+note:label+": "+note):""].filter(Boolean).join(". ");
+}
+function compactManualEntries(type){
+ const meta=ENTRY_META[type];
+ return entryIds(type).map(id=>{
+  const name=compactValue(compactRaw(meta.prefix+"_"+id+"_name"));
+  const detail=compactRaw(meta.prefix+"_"+id+"_"+(type==="medication"?"dose":"date"));
+  if(!name)return detail?(type==="medication"?"İlaç adı belirtilmedi, doz: ":"Ad belirtilmedi, tarih: ")+detail:"";
+  return name+(detail?(type==="medication"?" "+detail:" ("+detail+")"):"");
+ }).filter(Boolean);
+}
+function compactFirstPage(){
+ const education=compactRaw("egitim");
+ const educationText=education&&["İlkokul","Ortaokul","Lise","Ön Lisans","Lisans","Yüksek Lisans","Doktora"].includes(education)?education+" mezunu":education;
+ const demographics=[
+  [compactRaw("yas"),sexValue().toLocaleLowerCase("tr-TR")].filter(Boolean).join(", "),
+  [compactPair("Doğum yeri",compactRaw("dogumyeri")),educationText,compactRaw("meslegi")].filter(Boolean).join(", ")
+ ].filter(Boolean).join(". ");
+ const metrics=[["Boy","boy"," cm"],["Kilo","kilo"," kg"],["BKİ","bki",""]].map(([label,id,unit])=>{
+  const v=compactRaw(id);return v?label+": "+v+unit:"";
+ }).filter(Boolean).join(", ");
+ const diagnoses=checkedDiseases().map(({id,name})=>{
+  // Catalog entries with a supplied abbreviation use that abbreviation.
+  const short=name.match(/^([A-Z0-9ÇĞİÖŞÜ]+) \(/)?.[1]||name;
+  const date=compactRaw("dxdate_"+id);return short+(date?" ("+date+")":"");
+ }).concat(compactManualEntries("diagnosis"));
+ const withNote=(label,value,noteId)=>{
+  const note=compactRaw(noteId);
+  const entry=compactPair(label,value);
+  return entry?(entry+(note?" ("+note+")":"")):note?label+": "+note:"";
+ };
+ const habits=[
+  withNote("Alerji",compactRaw("alerji"),"alerjiNot"),
+  withNote("Sigara",selectedRadio("sigaraDurum"),"sigaraMiktar"),
+  withNote("Alkol",selectedRadio("alkolDurum"),"alkolMiktar"),
+  withNote("Dişler",compactRaw("disDurumu"),"disNot"),
+  withNote("İşitme cihazı",compactRaw("isitmeCihazi"),"isitmeNot")
+ ].filter(Boolean).join(", ");
+ return [
+  demographics,metrics,
+  compactEntryLine("Tanılar",diagnoses,compactRaw("diagnosisGeneralNote")),
+  compactEntryLine("Op",compactManualEntries("surgery"),compactRaw("surgeryGeneralNote")),
+  habits,compactEntryLine("İlaçlar",compactManualEntries("medication"),compactRaw("medicationGeneralNote")),
+  compactNote("Şikayetleri","sikayetler"),compactNote("Hikayesi","hikaye")
+ ].filter(Boolean).join("\n");
+}
+function compactPreventive(card){
+ if(card.closest("[data-sex-screen][data-inactive='true'], #colonoscopyAlternatives[hidden]"))return "";
+ const status=card.querySelector("input[data-preventive-choice]:checked");
+ if(!status||status.name==="asi_4_status")return ""; // RSV excluded.
+ let title=card.querySelector(".preventive-title")?.textContent.trim()||"Tarama";
+ if(status.name==="asi_2_status")title="Tdap";
+ const sign=compactValue(status.value);
+ if(sign==="-")return title+"-";
+ const [date="",result=""]=Array.from(card.querySelectorAll(":scope > .preventive-fields input[data-field]")).map(input=>input.value.trim());
+ const details=[date,result?(date?result:"Sonuç/not: "+result):""].filter(Boolean).join(", ");
+ const parts=details?[details]:[];
+ for(const row of card.querySelectorAll(".preventive-extra-row")){
+  if(!row.querySelector(".preventive-extra-enabled")?.checked)continue;
+  const date=row.querySelector('input[id*="_date"]')?.value.trim()||"";
+  const note=row.querySelector('input[id*="_result"]')?.value.trim()||"";
+  if(date||note)parts.push(row.dataset.preventiveExtra+". "+(status.name.startsWith("asi_")?"doz":"test")+": "+[date,note].filter(Boolean).join(", "));
  }
- lines.push("","Not: Listelenmeyen bulgular normal veya negatif kabul edilmemelidir.");
- return lines.join("\n");
+ return title+sign+(parts.length?" ("+parts.join("; ")+")":"");
+}
+function compactSecondPage(){
+ const family=[];
+ for(const [key,parent] of [["m","Anne"],["f","Baba"]]){
+  const conditions=FAMILY_CONDITIONS.filter((_,i)=>byId("fam_"+key+"_"+i)?.checked);
+  if(conditions.length)family.push(parent+" "+conditions.join(", "));
+ }
+ if(compactRaw("familyExtra"))family.push(compactRaw("familyExtra"));
+ const vaccines=[],screens=[];
+ for(const card of byId("page1").querySelectorAll("[data-preventive-item]")){
+  const text=compactPreventive(card);
+  if(text)(card.dataset.statusName.startsWith("asi_")?vaccines:screens).push(text);
+ }
+ if(compactRaw("otherVaccines"))vaccines.push("Diğer: "+compactRaw("otherVaccines"));
+ if(compactRaw("otherScreenings"))screens.push("Diğer: "+compactRaw("otherScreenings"));
+ const risks=[];
+ for(const [id,label] of [["osteoParent","Anne/babada kalça kırığı"],["osteoDental","Diş muayenesi"],["osteoFall","Düşme öyküsü"],["osteoFracture","Kırık öyküsü"]]){
+  const note=compactRaw(id+"_note"),checked=byId(id)?.checked;
+  if(note)risks.push(checked&&!["-","+"].includes(compactValue(note))?label+"+ ("+note+")":compactPair(label,note,true));
+  else if(checked)risks.push(label+"+");
+ }
+ if(sexValue()==="Kadın"&&byId("menopozSwitch")?.checked&&compactRaw("menopozAge"))
+  risks.push("Menopoz yaşı: "+compactRaw("menopozAge"));
+ const dxa=byId("tarama_5_status_yes")?.checked?
+  "DXA+"+(dxaSummaries().length?": "+dxaSummaries().join("; "):""):
+  byId("tarama_5_status_no")?.checked?"DXA-":"";
+ return [compactGroup("Soygeçmiş",family),compactGroup("Aşılar",vaccines),compactGroup("Taramalar",screens),
+  compactGroup("Osteoporoz",risks),dxa].filter(Boolean).join("\n");
+}
+const COMPACT_CLINICAL_LABELS={
+ ss_0_8:"VAS",ss_1_5:"İnkontinans sıklığı",
+ fm_0_2:"Oryantasyon",fm_2_0:"Sağ kol TA",fm_2_1:"Sol kol TA",fm_3_2:"Siyanoz (SS)",fm_3_3:"SS",
+ nr_0_0:"Üst ekstremite motor",nr_0_1:"Alt ekstremite motor",nr_1_0:"Yüzeyel duyu",nr_1_1:"Derin duyu",
+ nrd_0_3:"Babinski",nrd_1_6:"Postural instabilite"
+};
+function compactClinicalBlock(block){
+ const items=[];
+ block.querySelectorAll(".checknote,.field").forEach(item=>{
+  if(item.classList.contains("checknote")){
+   const checkbox=item.querySelector('input[type="checkbox"]');
+   const note=item.querySelector(".note-input")?.value.trim()||"";
+   if(!checkbox?.checked&&!note)return;
+   const id=checkbox.id;
+   let label=COMPACT_CLINICAL_LABELS[id]||item.querySelector(".check-head span")?.textContent.trim()||"Bulgu";
+   if(item.closest(".symptom-breast-group"))label="Memede "+label;
+   const lower=note.toLocaleLowerCase("tr-TR");
+   if(id==="fm_0_0"&&lower==="açık")items.push("Şuur açık");
+   else if(id==="fm_0_1"&&lower==="koopere")items.push("koopere");
+   else if(note)items.push(compactPair(label,note,true));
+   else items.push(label+"+");
+  }else{
+   const label=item.querySelector(":scope > label, :scope > .field-label")?.textContent.trim()||"Bilgi";
+   const radio=item.querySelector('input[type="radio"]:checked');
+   if(radio)items.push(compactPair(label,radio.value,true));
+   else for(const input of item.querySelectorAll('[data-field]:not([type="radio"]):not([type="checkbox"]):not([type="hidden"])')){
+    const value=input.value.trim();
+    if(value)items.push(label+": "+value);
+   }
+  }
+ });
+ return items;
+}
+function compactClinicalPage(i){
+ const labels=i===2?["Sistem sorgusu","Miksiyon/defekasyon","Uyku","Biliş","Duygudurum"]:["FM","NM"];
+ return Array.from(byId("page"+i).querySelectorAll(".block")).slice(0,labels.length).map((block,index)=>
+  compactGroup(labels[index],compactClinicalBlock(block))).filter(Boolean).join("\n");
+}
+function summaryAsText(i=null){
+ const renderers=[compactFirstPage,compactSecondPage,()=>compactClinicalPage(2),()=>compactClinicalPage(3)];
+ return (i===null?renderers:[renderers[i]]).map(render=>render()).filter(Boolean).join("\n\n");
 }
 async function copySummaryText(content){
  const success=await FormOutput.copySummary(content);
