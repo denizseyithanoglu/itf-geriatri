@@ -1,6 +1,6 @@
 # İTF Geriatri — project context
 
-Updated: 2026-12-04. Keep this file short and update only when project structure or important decisions change.
+Updated: 2026-12-10. Keep this file short and update only when project structure or important decisions change.
 
 ## Project
 - Repository: https://github.com/denizseyithanoglu/itf-geriatri (default branch: `main`)
@@ -22,6 +22,7 @@ Updated: 2026-12-04. Keep this file short and update only when project structure
 - Full KGD detailed print: `kgdDetailedPrintStep()` and `kgdDetailedBlock()` group related fields into compact 2–3-column rows; merge social, fall, pain/sleep/voiding, MNA-LF, and EQ-5D duplicate headings while retaining distinct answers, itemized scale responses and notes. Screen layout, scoring and keys stay unchanged.
 - Data export: `tools/kgd-export/`.
 - Physical performance: `tools/fiziksel-performans.html`, `scripts/build-physical-performance.py`.
+- Validated questionnaire resource catalogue: `valide-anketler.html`, linked from the clinician homepage section, Turkish/English. Related-publication links only until original Turkish forms, versions, scoring and redistribution permissions are verified; no patient inputs or storage.
 - Patient self-assessment: `tools/self-assessment.html`.
 - Nutrition tool: `tools/nutrition.html`.
 - Branding assets: `assets/`.
