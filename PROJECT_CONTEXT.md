@@ -1,6 +1,6 @@
 # İTF Geriatri — project context
 
-Updated: 2026-12-11. Keep this file short and update only when project structure or important decisions change.
+Updated: 2026-12-13. Keep this file short and update only when project structure or important decisions change.
 
 ## Project
 - Repository: https://github.com/denizseyithanoglu/itf-geriatri (default branch: `main`)
@@ -22,7 +22,7 @@ Updated: 2026-12-11. Keep this file short and update only when project structure
 - Full KGD detailed print: `kgdDetailedPrintStep()` and `kgdDetailedBlock()` group related fields into compact 2–3-column rows; merge social, fall, pain/sleep/voiding, MNA-LF, and EQ-5D duplicate headings while retaining distinct answers, itemized scale responses and notes. Screen layout, scoring and keys stay unchanged.
 - Data export: `tools/kgd-export/`.
 - Physical performance: `tools/fiziksel-performans.html`, `scripts/build-physical-performance.py`.
-- Validated questionnaire resource catalogue: `valide-anketler.html`, linked from the clinician homepage section, Turkish/English. Catalogue links to `tools/validated-scales.html` (Turkish score-only review tool): SARC-F, 2018 SARC-CalF-31/33, MSRA-5/7, summary, print/copy, local JSON save/load. No full questionnaire text until redistribution permission verified; no server storage; no real patient data. Exact calf cutoff equality remains unscored. Scoring tests: `tests/validated-scales.cjs`.
+- Validated questionnaire resource catalogue: `valide-anketler.html`, linked from the clinician homepage section, Turkish/English. Catalogue links to `tools/validated-scales.html` (Turkish interactive review tool): SARC-F, 2018 SARC-CalF-31/33, MSRA-5/7, SNAQ, IMSelf-neglect; grouped summary, print/copy, local JSON save/load. Turkish forms transcribed from user-provided sources and prior publication approval; other forms remain pending. No server storage; no real patient data. Separate ChatGPT Sites reference: https://geriatrik-olcek-kutuphanesi.dseyithan.chatgpt.site (source export not accessible; not an exact mirror). Exact calf cutoff equality remains unscored. Scoring tests: `tests/validated-scales.cjs`.
 - Patient self-assessment: `tools/self-assessment.html`.
 - Nutrition tool: `tools/nutrition.html`.
 - Branding assets: `assets/`.
