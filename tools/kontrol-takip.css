@@ -331,3 +331,86 @@ h3{margin:17px 0 8px;color:#315d78;font-size:.95rem}
 @media screen and (max-width:700px){
  .geriatric-row,.geriatric-row[data-columns="2"]{grid-template-columns:minmax(0,1fr)}
 }
+
+/* The two views share a single set of form controls. */
+@media screen {
+ .brand{flex-wrap:wrap}
+ .brand>div{flex:1 1 180px}
+ .form-languages{display:flex;gap:3px;padding:4px;background:#153c58;border-radius:10px}
+ .form-languages a{color:#f3f9ff;text-decoration:none;font-size:.88rem;font-weight:650;padding:9px 14px;border-radius:7px;text-align:center}
+ .form-languages a:hover{background:#285979}
+ .form-languages a[aria-current="page"]{background:white;color:var(--deep)}
+ .ar-label,.form-languages bdi{font-family:Tahoma,Arial,sans-serif;font-weight:500;line-height:1.5}
+ .ar-label{margin-left:.3em;font-size:1.08em}
+ .followup-ar .brand .ar-label,.followup-ar .notice .ar-label,.followup-ar .section-hint .ar-label,
+ .followup-ar .scratch-hint .ar-label,.followup-ar .note-heading p .ar-label{display:block;text-align:right;margin:2px 0 0}
+ .followup-ar .brand .ar-label{text-align:left;font-size:.9em}
+ .followup-ar .notice .ar-label{font-size:1.12em}
+ .followup-ar .status-card strong .ar-label,.followup-ar .geriatric-item .ar-label,
+ .followup-ar .answer-buttons .ar-label,.followup-ar #scratchTransfer .ar-label{display:block;margin:0}
+ .followup-ar .answer-buttons button{padding:4px 3px}
+ .followup-ar .answer-buttons .ar-label{font-size:1.12em}
+ .followup-ar .status-card .answer-buttons button:last-of-type{flex-grow:1.2}
+ .followup-ar .patient-primary{grid-template-columns:minmax(165px,1fr) minmax(180px,1.4fr) 100px 165px 190px;overflow:visible}
+ .followup-ar .patient-primary input{min-height:45px}
+ .followup-ar .field input::placeholder,.followup-ar .field textarea::placeholder,.followup-ar .status-card input::placeholder,.followup-ar .geriatric-item input::placeholder{color:#5d7280}
+ .followup-ar .patient-primary .field small{color:var(--muted)}
+ .followup-ar .field textarea{min-height:90px}
+ .followup-ar .narrative-field textarea{min-height:135px}
+ .followup-ar .geriatric-item{grid-template-columns:minmax(0,1fr);align-content:stretch}
+ .followup-ar .geriatric-item[data-question]{grid-template-rows:1fr auto}
+ .followup-ar .geriatric-row .home-vitals{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+ .followup-ar :is(.home-vitals,.function-scores,.anthro-fields){align-items:end}
+ .followup-ar :is(.anthro-fields,.function-scores) label{gap:1px}
+ .followup-ar :is(.anthro-fields,.function-scores) label :is(input,output){margin-top:4px}
+ .followup-ar .anthro-fields input{padding-inline:4px}
+ .followup-ar .geriatric-item input{padding-inline:6px}
+ .followup-ar .geriatric-row .question-line .answer-buttons{max-width:none}
+ .followup-ar .geriatric-row .question-line .answer-buttons button{padding-inline:2px}
+ .followup-ar .geriatric-row .answer-buttons [data-answer-value="İyi"]{flex-grow:.8}
+ .followup-ar .geriatric-row .answer-buttons [data-answer-value="Orta"]{flex-grow:1.12}
+ .followup-ar .scratch-note{top:auto;bottom:14px;transform:none;max-height:90vh;overflow:auto}
+ .followup-ar .shell{padding-bottom:95px}
+ .followup-ar .geriatric-item strong .ar-label{text-align:left}
+ .followup-ar #age{min-height:45px}
+ .followup-ar .scratch-note[data-collapsed="true"]{max-width:calc(100vw - 22px)}
+ .followup-ar .scratch-note #scratchTitle .ar-label{display:block;margin:0;text-align:left}
+ .followup-ar .form-paper .field .input-hint{color:var(--muted);font-size:.8rem}
+ .followup-ar .scratch-bottom{flex-wrap:wrap}
+ .followup-ar #scratchTransfer{margin-left:auto}
+ .followup-ar .toolbar-actions {flex:1 1 800px}
+ .followup-ar .toolbar-actions .btn{flex:1 1 150px}
+ .followup-ar .toolbar-actions .ar-label{display:block;margin:0}
+ .followup-ar .toast{z-index:150}
+}
+@media screen and (max-width:1350px){
+ .followup-ar .geriatric-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (max-width:950px){
+ .followup-ar .patient-primary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .followup-ar .patient-primary .field:last-child{grid-column:1/-1}
+ .followup-ar .geriatric-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .followup-ar :is(#screeningCards,#vaccineCards) .status-card{grid-template-columns:minmax(0,1fr) minmax(240px,1.2fr)}
+ .followup-ar :is(#screeningCards,#vaccineCards) .status-card>input{grid-column:1/-1}
+ .followup-ar .section-head h2 .ar-label{display:block;margin:0}
+}
+@media screen and (max-width:700px){
+ .form-languages{width:100%}
+ .form-languages a{flex:auto;padding:9px 6px}
+ .followup-ar .topbar{align-items:start}
+ .followup-ar .topbar .ar-label{display:block;margin:0}
+ .followup-ar .geriatric-row{grid-template-columns:minmax(0,1fr)}
+ .followup-ar .toolbar-actions .btn{flex-basis:42%}
+ .scratch-note{top:auto;bottom:8px;max-height:90vh;overflow:auto}
+ .shell{padding-bottom:85px}
+ .followup-ar .section-head{gap:7px}
+ .followup-ar .section-head h2{font-size:1rem}
+ .followup-ar .section-reset{max-width:100%}
+}
+@media screen and (max-width:520px){
+ .followup-ar .patient-primary,.followup-ar :is(#screeningCards,#vaccineCards) .status-card{grid-template-columns:minmax(0,1fr)}
+ .followup-ar .status-card strong .ar-label{display:inline;margin-left:.3em}
+ .followup-ar .section-head{align-items:start}
+ .followup-ar .section-head h2{flex-basis:calc(100% - 44px)}
+ .followup-ar .toolbar-actions .btn{padding:7px 4px}
+}

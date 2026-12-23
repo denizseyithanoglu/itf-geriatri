@@ -1,6 +1,6 @@
 # İTF Geriatri — project context
 
-Updated: 2026-12-13. Keep this file short and update only when project structure or important decisions change.
+Updated: 2026-12-23. Keep this file short and update only when project structure or important decisions change.
 
 ## Project
 - Repository: https://github.com/denizseyithanoglu/itf-geriatri (default branch: `main`)
@@ -11,6 +11,7 @@ Updated: 2026-12-13. Keep this file short and update only when project structure
 - Homepage and public sections: `index.html`, `hastalar.html`, `hekimler.html`, and related root-level HTML pages.
 - Online comprehensive geriatric assessment (KGD): `tools/kgd.html`.
 - KGD appointment and follow-up forms: `tools/ilk-muayene.*`, `tools/kontrol-takip.*`.
+- Kontrol/Takip has an optional Turkish–Arabic view at `tools/kontrol-takip.html?lang=tr-ar`. Keep labels in `tools/kontrol-takip-ar.js` in sync with the form. Both views share field IDs and Turkish option values. Notes, copy and print retain Turkish labels and the original free text.
 - Kontrol/Takip geriatric screen: six cards per desktop row (responsive), one GYA/EGYA numeric card (`adl` 0–6, `iadl` 0–8), separate chewing (`chew`) and swallowing (`swallow`) questions, "Uyku Bozukluğu" label; typing an explicit PLAN number must not auto-prefix it again.
 - Kontrol/Takip TAKİP (`#followupSection`) and PLAN (`#planSection`) are distinct, independently resettable sections. Bottom toolbar exposes dedicated Özet Yazdır, Özet Kopyala, and Detaylı Yazdır actions; hidden `#noteMode` still drives report mode and PDF naming.
 - Kontrol/Takip Post-it: draggable via `#scratchDragHandle`, viewport-bounded, position in tab-scoped sessionStorage. Scratch notes enter PLAN **only** via `PLAN'a Aktar`, not on scroll/focus/blur/show/copy/print; scratch draft is still saved locally.

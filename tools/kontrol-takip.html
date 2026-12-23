@@ -5,15 +5,21 @@
 <title>Online Kontrol / Takip Formu | İTF Geriatri</title>
 <meta name="description" content="İTF Geriatri tek sayfalık kontrol ve takip muayene formu; klinik not, geçici taslak ve yazdırma.">
 <link rel="icon" type="image/webp" href="../assets/itf-geriatri-logo.webp">
-<link rel="stylesheet" href="kontrol-takip.css?v=20261120-geriatric2">
+<link rel="stylesheet" href="kontrol-takip.css?v=20261223-ar1">
 <script src="form-output.js?v=20261118-1"></script>
-<script defer src="kontrol-takip.js?v=20261120-notes3"></script>
+<script defer src="kontrol-takip-ar.js?v=20261223-ar1"></script>
+<script defer src="kontrol-takip.js?v=20261223-ar1"></script>
 </head>
 <body>
-<a class="skip" href="#main">Forma geç</a>
+<a class="skip no-print" href="#main">Forma geç</a>
 <header class="masthead no-print">
  <div class="topbar"><a href="../index.html">← İTF Geriatri Ana Sayfa</a><a href="ilk-muayene.html">Online İlk Muayene Formu</a></div>
- <div class="brand"><img src="../assets/itf-geriatri-logo.webp" alt="İTF Geriatri logosu" width="64" height="64"><div><h1>Online Kontrol / Takip Formu</h1><p>İstanbul Tıp Fakültesi · Geriatri Bilim Dalı</p></div></div>
+ <div class="brand"><img src="../assets/itf-geriatri-logo.webp" alt="İTF Geriatri logosu" width="64" height="64"><div><h1>Online Kontrol / Takip Formu</h1><p>İstanbul Tıp Fakültesi · Geriatri Bilim Dalı</p></div>
+  <nav class="form-languages" aria-label="Form dili (لغة النموذج)">
+   <a href="kontrol-takip.html" id="followupTr" aria-current="page">Türkçe</a>
+   <a href="?lang=tr-ar" id="followupAr">Türkçe <bdi lang="ar" dir="rtl">(العربية)</bdi></a>
+  </nav>
+ </div>
 </header>
 <aside class="scratch-note no-print" id="scratchNote" aria-labelledby="scratchTitle">
  <div class="scratch-heading"><button type="button" id="scratchDragHandle" class="scratch-drag-handle" title="Post-it'i taşı" aria-label="Post-it'i sürükleyerek veya ok tuşlarıyla taşı">⠿</button><button type="button" id="scratchToggle" aria-expanded="true" aria-controls="scratchContent"><span aria-hidden="true">🗒️</span> <span id="scratchTitle">Muayene Notları</span><span id="scratchChevron" aria-hidden="true">−</span></button></div>
@@ -58,7 +64,7 @@
   <div class="section-head"><span class="section-num">02</span><h2>Osteoporoz, Dişler, Kırık ve Tedaviler</h2><button type="button" class="btn danger section-reset no-print" data-reset-section aria-label="Osteoporoz, Dişler, Kırık ve Tedaviler bölümünü sıfırla">Bölümü Sıfırla</button></div>
   <div class="grid two">
    <label class="field"><span>Osteoporoz Sorgusu / DXA</span><textarea id="osteoporosis" data-save rows="2" placeholder="DXA, T-skoru, kırık riski, ailede kalça kırığı…"></textarea></label>
-   <label class="field"><span>Dişler</span><div class="stack"><select id="teeth" data-save><option value="">Seçilmedi</option><option>Doğal dişler</option><option>Eksik diş</option><option>Parsiyel protez</option><option>Total protez</option><option>Diğer</option></select><input id="teethNote" data-save placeholder="Ek açıklama"></div></label>
+   <label class="field"><span>Dişler</span><div class="stack"><select id="teeth" data-save><option value="">Seçilmedi</option><option>Doğal dişler</option><option>Eksik diş</option><option>Parsiyel protez</option><option>Total protez</option><option>Diğer</option></select><input id="teethNote" aria-label="Dişler – Ek açıklama" data-save placeholder="Ek açıklama"></div></label>
    <label class="field"><span>Kırık Öyküsü</span><textarea id="fractureHistory" data-save rows="2" placeholder="Var/Yok, tarih, bölge, travma mekanizması…"></textarea></label>
    <label class="field"><span>Tedaviler</span><textarea id="treatments" data-save rows="2" placeholder="Osteoporoz ve diğer mevcut tedaviler; başlangıç ve yanıt…"></textarea></label>
   </div>

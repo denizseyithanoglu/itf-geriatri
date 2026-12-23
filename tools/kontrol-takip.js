@@ -4,6 +4,9 @@ FormOutput.configurePrint(()=>({date:document.getElementById("visitDate")?.value
    in sessionStorage for this tab; no network calls or patient-data uploads. */
 const DRAFT_KEY="itf_geriatri_kontrol_takip_session_v1";
 const $=id=>document.getElementById(id);
+const ui=window.FollowupArabic || {
+ init(){}, pair:tr=>tr, status(el,tr){el.textContent=tr}
+};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const val=id=>String($(id)?.value??"").trim();
 const populated=s=>String(s??"").trim()!=="";
@@ -184,12 +187,12 @@ function saveDraft(manual=false){
  try{
   sessionStorage.setItem(DRAFT_KEY,JSON.stringify(capture()));
   const when=new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
-  $("saveStatus").textContent="✓ Geçici taslak kaydedildi · "+when;
-  if(manual)notify("Taslak bu tarayıcı sekmesinde kaydedildi.");
+  ui.status($("saveStatus"),"✓ Geçici taslak kaydedildi · "+when,"حُفظت المسودة مؤقتًا في "+when);
+  if(manual)notify(ui.pair("Taslak bu tarayıcı sekmesinde kaydedildi.","حُفظت المسودة في علامة التبويب هذه."));
   return true;
  }catch(e){
-  $("saveStatus").textContent="⚠ Taslak kaydedilemedi — PDF / not kopyalama seçeneğini kullanın.";
-  if(manual)notify("Geçici depolama kullanılamıyor.",true);
+  ui.status($("saveStatus"),"⚠ Taslak kaydedilemedi — PDF / not kopyalama seçeneğini kullanın.","تعذّر حفظ المسودة. استخدم ملف PDF أو انسخ الملاحظة.");
+  if(manual)notify(ui.pair("Geçici depolama kullanılamıyor.","التخزين المؤقت غير متاح."),true);
   return false;
  }
 }
@@ -208,7 +211,7 @@ function loadDraft(){
    if(rows.length)rows.forEach(values=>addRow(group,values));
    else addRow(group);
   });
-  $("saveStatus").textContent="✓ Önceki geçici taslak geri yüklendi";
+  ui.status($("saveStatus"),"✓ Önceki geçici taslak geri yüklendi","استُعيدت المسودة السابقة.");
  }finally{changing=false}
  return true;
 }
@@ -325,9 +328,10 @@ function updateScratchStatus(){
  const area=$("scratchText"),status=$("scratchStatus");
  if(!area||!status)return;
  const draft=planItems(area.value);
- if(!draft.length){status.textContent="Geçici not";return}
+ if(!draft.length){ui.status(status,"Geçici not","ملاحظة مؤقتة");return}
  const awaiting=pendingScratchItems(draft,planItems(val("planNarrative"))).length;
- status.textContent=awaiting?awaiting+" / "+draft.length+" not PLAN'a aktarılmayı bekliyor":"✓ "+draft.length+" / "+draft.length+" not PLAN'a aktarıldı";
+ if(awaiting)ui.status(status,awaiting+" / "+draft.length+" not PLAN'a aktarılmayı bekliyor","بانتظار النقل إلى الخطة "+awaiting+" من "+draft.length);
+ else ui.status(status,"✓ "+draft.length+" / "+draft.length+" not PLAN'a aktarıldı","نُقلت جميع الملاحظات إلى الخطة");
 }
 function transferScratchToPlan(){
  const scratch=planItems(val("scratchText"));
@@ -350,7 +354,7 @@ function initScratchDrag(panel){
  const place=(left,top)=>{
   panel.style.left=clamp(left,window.innerWidth-panel.offsetWidth-margin)+"px";
   panel.style.top=clamp(top,window.innerHeight-panel.offsetHeight-margin)+"px";
-  panel.style.right="auto";
+  panel.style.right="auto";panel.style.bottom="auto";
  };
  const keepVisible=()=>{
   if(panel.style.left)place(parseFloat(panel.style.left),parseFloat(panel.style.top));
@@ -411,7 +415,7 @@ function initScratchAndPlan(){
   $("scratchChevron").textContent=expanded?"−":"+";
   content.hidden=!expanded;
  };
- setExpanded(!window.matchMedia?.("(max-width: 700px)")?.matches);
+ setExpanded(!document.documentElement.classList.contains("followup-ar")&&!window.matchMedia?.("(max-width: 700px)")?.matches);
  const keepScratchVisible=initScratchDrag(panel);
  toggle.onclick=()=>{
   setExpanded(toggle.getAttribute("aria-expanded")!=="true");
@@ -419,9 +423,9 @@ function initScratchAndPlan(){
  };
  $("scratchTransfer").onclick=()=>{
   const count=transferScratchToPlan();
-  if(count)notify(count+" muayene notu PLAN bölümüne aktarıldı.");
-  else if(!val("scratchText"))notify("Post-it üzerinde henüz not bulunmuyor.",true);
-  else notify("Bu notlar zaten PLAN bölümünde bulunuyor.");
+  if(count)notify(ui.pair(count+" muayene notu PLAN bölümüne aktarıldı.","عدد الملاحظات المنقولة إلى الخطة "+count));
+  else if(!val("scratchText"))notify(ui.pair("Post-it üzerinde henüz not bulunmuyor.","لا توجد ملاحظات بعد."),true);
+  else notify(ui.pair("Bu notlar zaten PLAN bölümünde bulunuyor.","هذه الملاحظات موجودة بالفعل في الخطة."));
  };
  updateScratchStatus();
 }
@@ -571,7 +575,7 @@ function renderNote(){
  updateBMI();
  const text=selectedNote();
  $("noteContent").textContent=text;
- if($("noteCount"))$("noteCount").textContent=text.length+" karakter";
+ if($("noteCount"))ui.status($("noteCount"),text.length+" karakter","عدد الأحرف "+text.length);
 }
 function notify(message,error=false){
  const root=$("toast");
@@ -586,23 +590,24 @@ function setNoteMode(mode){
 async function copySummaryNote(){
  setNoteMode("summary");
  const text=selectedNote();
- if(text.startsWith("Henüz veri girilmedi")){notify("Önce formu doldurun.",true);return}
+ if(text.startsWith("Henüz veri girilmedi")){notify(ui.pair("Önce formu doldurun.","املأ النموذج أولًا."),true);return}
  const success=await FormOutput.copySummary(text);
- notify(success?"Özet kontrol notu panoya kopyalandı.":"Kopyalama başarısız. Özet notu seçip kopyalayabilirsiniz.",!success);
+ notify(success?ui.pair("Özet kontrol notu panoya kopyalandı.","نُسخ ملخص المتابعة إلى الحافظة."):
+  ui.pair("Kopyalama başarısız. Özet notu seçip kopyalayabilirsiniz.","تعذّر النسخ. يمكنك تحديد الملخص ونسخه يدويًا."),!success);
 }
 function printSelectedNote(mode){
  setNoteMode(mode);
  FormOutput.print();
 }
 function requestReset(){
- if(!window.confirm("Bütün Kontrol / Takip Formu ve bu sekmedeki geçici taslak sıfırlanacak. Emin misiniz?"))return;
+ if(!window.confirm(ui.pair("Bütün Kontrol / Takip Formu ve bu sekmedeki geçici taslak sıfırlanacak. Emin misiniz?","سيُمسح النموذج بالكامل مع المسودة المؤقتة في علامة التبويب هذه. هل أنت متأكد؟")))return;
  try{sessionStorage.removeItem(DRAFT_KEY);sessionStorage.removeItem(SCRATCH_POSITION_KEY)}catch(e){}
  window.location.reload();
 }
 function resetSection(section){
  if(!section)return;
- const title=section.querySelector("h2")?.textContent||"Bu bölüm";
- if(!window.confirm(title+" bölümündeki bilgiler sıfırlanacak. Emin misiniz?"))return;
+ const title=section.querySelector("h2")?.firstChild?.textContent||"Bu bölüm";
+ if(!window.confirm(ui.pair(title+" bölümündeki bilgiler sıfırlanacak. Emin misiniz?","ستُمسح بيانات هذا القسم. هل أنت متأكد؟")))return;
  clearTimeout(saveTimer);
  section.querySelectorAll("[data-save]").forEach(field=>{
   if(field.type==="checkbox"||field.type==="radio")field.checked=false;
@@ -611,7 +616,7 @@ function resetSection(section){
  });
  syncScreeningSex();updateAnswerButtons();updateScratchStatus();
  renderNote();saveDraft();
- notify(title+" bölümü sıfırlandı.");
+ notify(ui.pair(title+" bölümü sıfırlandı.","مُسحت بيانات القسم."));
 }
 function setDefaultVisitDate(now=new Date()){
  if(val("visitDate"))return;
@@ -627,9 +632,9 @@ function homeBPError(value){
  if(!value.trim())return "";
  const parts=value.trim().split("/");
  if(!/^\d{2,3}$/.test(parts[0])||Number(parts[0])<40||Number(parts[0])>240)
-  return "Sistolik değer 40–240 mmHg arasında olmalıdır.";
+  return ui.pair("Sistolik değer 40–240 mmHg arasında olmalıdır.","يجب أن يكون الضغط الانقباضي بين 40 و240 ملم زئبق.");
  if(parts.length!==2||!/^\d{2,3}$/.test(parts[1])||Number(parts[1])<10||Number(parts[1])>140)
-  return "Diyastolik değer 10–140 mmHg arasında olmalıdır.";
+  return ui.pair("Diyastolik değer 10–140 mmHg arasında olmalıdır.","يجب أن يكون الضغط الانبساطي بين 10 و140 ملم زئبق.");
  return "";
 }
 function initHomeBP(){
@@ -654,6 +659,7 @@ function init(){
  buildStatusItems("screeningCards",SCREENINGS,"screen");
  buildStatusItems("vaccineCards",VACCINES,"vax");
  buildGeriatric();
+ ui.init();
  initHomeBP();
  ["adl","iadl"].forEach(id=>{
   const score=$(id);
