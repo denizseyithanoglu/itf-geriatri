@@ -7,9 +7,9 @@
 <link rel="icon" type="image/webp" href="../assets/itf-geriatri-logo.webp">
 <link rel="stylesheet" href="kontrol-takip.css?v=20261224-2">
 <script src="form-output.js?v=20261224-1"></script>
-<script defer src="kontrol-takip-ar.js?v=20261224-2"></script>
+<script defer src="kontrol-takip-ar.js?v=20261224-4"></script>
 <script defer src="kontrol-takip.js?v=20261224-1"></script>
-<script defer src="kontrol-probel.js?v=20261224-3"></script>
+<script defer src="kontrol-probel.js?v=20261224-4"></script>
 </head>
 <body>
 <a class="skip no-print" href="#main">Forma geç</a>
@@ -35,7 +35,7 @@
  <details class="probel no-print" id="probelPanel">
   <summary><span class="pr-label">Önceki Probel notlarını düzenle</span></summary>
   <div class="pr-body">
-   <p class="pr-label pr-hint">Tek hastanın kimliksiz notlarını alt alta yapıştırın. Tarihsiz notları ayrı bir satırdaki --- ile ayırabilirsiniz. Metin bu sayfada işlenir ve geçici taslağa kaydedilmez.</p>
+   <p class="pr-label pr-hint">Bir hastanın kimliksiz notlarını alt alta yapıştırın. Tarihsiz notları ayrı bir satırdaki --- ile ayırabilirsiniz. Yalnızca forma aktarılan bilgiler bu sekmenin geçici taslağına kaydedilir.</p>
    <div class="pr-columns">
     <div>
      <label for="probelSource" class="pr-label">Önceki notlar</label>
@@ -50,10 +50,11 @@
      <label for="probelResult" class="pr-label">Düzenlenebilir önizleme</label>
      <textarea id="probelResult" rows="12" autocomplete="off" spellcheck="false" autocorrect="off" translate="no" placeholder="Düzenledikten sonra metni burada kontrol edin…" disabled></textarea>
      <div class="pr-actions">
+      <button type="button" id="probelQuick" class="btn primary pr-label" disabled>Tüm notu hızlıca aktar</button>
+      <button type="button" id="probelChoose" class="btn pr-label" aria-expanded="false" aria-controls="probelReview" disabled>Forma aktarılacakları seç</button>
       <button type="button" id="probelCopy" class="btn pr-label" disabled>Metni kopyala</button>
-      <button type="button" id="probelChoose" class="btn primary pr-label" aria-expanded="false" aria-controls="probelReview" disabled>Forma aktarılacakları seç</button>
      </div>
-     <p class="pr-label pr-hint">Tarihleri, dozları ve olumsuz ifadeleri kaynaktan doğrulayın. Yalnızca seçtiğiniz bilgiler boş form alanlarına aktarılır.</p>
+     <p class="pr-label pr-hint">Hızlı aktarım uygun boş alanları doldurur. Farklı sürümler ve kalan metin TAKİP sonuna eklenir. Aktarılan ilaçları ve tarihleri doğrulayın.</p>
     </div>
    </div>
    <div id="probelSummary" class="pr-summary" hidden>

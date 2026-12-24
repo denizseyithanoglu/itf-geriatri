@@ -95,6 +95,12 @@
   }
   return title(key)+": "+value;
  }
+ // These three sections also use subheadings in the printed report.
+ const subheads={
+  bone:/^(kirik|dis|dxa|dexa|bmd|t-skor|tedavi)/,
+  vaccines:/^(pnomokok|kpa|pcv|ppsv|tetanoz|td|influenza|grip|zona|herpes|covid|hepatit)/,
+  screening:/^(gastroskopi|endoskopi|kolonoskopi|rektosigmoidoskopi|ggk|toraks|abdominal aort|mamografi|pap|prostat|psa|goz dibi)/
+ };
  function parse(raw,loose=false){
   const records=[],ids={tc:new Set(),patient:new Set()};
   let record,active,skipped=0,unclear=0,possibleDates=0;
@@ -137,9 +143,14 @@
     const h=readHeading(piece);
     if(h){begin(h.key,h.text,piece);continue}
     const single=["tc","patient","education","job","demographics"];
-    const unknown=/^[\p{L}][\p{L} .\/-]{1,38}[:：]/u.test(piece);
+    const unknown=/^[\p{L}][\p{L}\d .\/-]{1,60}[:：]/u.test(piece);
+    const subhead=unknown&&subheads[active?.key]?.test(fold(piece));
+    // Keep lists and wrapped lines intact, but route a separate sentence
+    // after a diagnosis or operation to the unclassified text.
+    const separate=["diseases","surgery"].includes(active?.key)&&active.lines.length&&
+     !/[,;:/]$/.test(active.lines.at(-1))&&!/^[-•*\d]/.test(piece)&&/\s.+[.!?]$/.test(piece);
     if(!active||single.includes(active.key)&&active.lines.length||
-       (unknown&&active.key!=="free"&&active.lines.length&&!["gss","labs","screening","bone","vaccines","exam","neuro","plan","follow"].includes(active.key))){
+       separate||(unknown&&!subhead&&active.key!=="free"&&active.lines.length&&!["gss","labs","exam","neuro","plan","follow"].includes(active.key))){
      begin("free",piece,"");
     }else active.lines.push(piece);
    }
@@ -196,7 +207,7 @@
   }
   const common=new Set(shared.map(p=>p.sig));
   let output="";
-  const links=[];
+  const links=[],sections=[];
   function emit(r,idx){
    const date=r.caption||r.date||"Not "+(idx+1);
    const parts=r.parts.filter(p=>!r.control||!common.has(p.sig));
@@ -218,13 +229,14 @@
    const text=groups.map((g,i)=>(i&&separated.includes(g.parts[0].key)?"\n":"")+g.parts.map(renderPart).join("\n")).join("\n");
    const head=r.control?(r.date?r.date+" ":"")+"KONTROL:":"";
    if(!head&&!text)return;
+   sections.push({date:r.caption||r.date||"",parts:groups.flatMap(g=>g.parts)});
    if(output)output+="\n\n";
    if(head)links.push({date,at:output.length,len:head.length});
    output+=[head,text].filter(Boolean).join("\n");
   }
   if(shared.length)emit({parts:shared,date:"Tüm kontroller"},0);
   rows.forEach(emit);
-  return {output,versions,links,skipped,unclear,possibleDates,ids,shared:shared.length,
+  return {output,versions,links,sections,skipped,unclear,possibleDates,ids,shared:shared.length,
    sameDate:[...dates].some(([,count])=>count>1),mixed:ids.patient.size>1||ids.tc.size>1};
  }
  function init(){
@@ -257,6 +269,7 @@
   function actions(){
    const disabled=stale||!out.value.trim();
    el("Copy").disabled=el("Choose").disabled=disabled;
+   el("Quick").disabled=stale?(!src.value.trim()||!!sourceIds?.mixed):disabled;
    el("Undo").hidden=!undo.length;
   }
   function closeReview(){
@@ -271,7 +284,7 @@
    el("Diff").open=false;
   }
   function staleInput(){
-   closeReview();resetStats();reviewData=null;stale=true;actions();out.disabled=true;
+   closeReview();resetStats();reviewData=null;sourceIds=null;stale=true;actions();out.disabled=true;
    say(out.value?"Kaynak değişti. Notları yeniden düzenleyin.":"",out.value?"تغير النص الأصلي. أعد تنظيم الملاحظات.":"");
   }
   function compare(box,rows){
@@ -326,7 +339,7 @@
    if(!src.value.trim()){say("Önce notları yapıştırın.","ألصق الملاحظات أولًا.",true);src.focus();return}
    if(dirty&&!window.confirm(pair("Önizlemedeki düzenlemeler değiştirilecek. Devam edilsin mi?","سيتم استبدال تعديلات المعاينة. هل تريد المتابعة؟")))return;
    const r=parse(src.value,el("Dates").checked);
-   closeReview();resetStats();sourceIds=r.ids;
+   closeReview();resetStats();sourceIds={...r.ids,mixed:r.mixed};
    dirty=false;stale=r.mixed||!r.output;out.value=stale?"":r.output;out.disabled=stale;actions();
    // The compact preview moves common history above the dates. Keep the
    // original provenance until the clinician explicitly edits that preview.
@@ -394,6 +407,72 @@
    // Refresh exactly once for the batch, without simulating input in unrelated fields.
    renderNote();saveDraft();
   }
+  function commit(chosen){
+   undo=chosen.map(({id,value})=>({id,value,old:get(id).value}));
+   for(const x of undo)get(x.id).value=x.value;
+   closeReview();refresh();actions();
+  }
+  function quickTransfer(){
+   // One click works after paste, or on the clinician's edited preview.
+   if(stale)run();
+   if(stale||!out.value.trim())return;
+   const r=reviewData||parse(out.value);
+   if(mismatch(r)){
+    say("Hasta bilgileri eşleşmiyor. Aktarım yapılmadı.","بيانات المريض غير متطابقة. لم يتم النقل.",true);return;
+   }
+   const chosen=[],handled=new Set(["tc","patient"]);
+   for(const [key,id] of targets){
+    const variants=r.versions.get(key);
+    // Never guess between conflicting values. Prior plans stay with their visit.
+    if(key==="plan"||variants?.size!==1)continue;
+    const {value,labels}=variants.values().next().value;
+    if((key==="education"||key==="job")&&value.includes("\n"))continue;
+    if(key==="meds"){
+     if(r.links.length>1&&r.links.some(l=>labels.has(l.date))&&!r.links.every(l=>labels.has(l.date)))continue;
+     // An unstructured continuation might qualify a prior prescription.
+     // Keep the full passage together in history for manual review.
+     if(value.split("\n").slice(1).some(line=>!/^[-•*]|^\d+[.)-]\s/.test(line)&&
+       !/\d\s*(?:mg|mcg|µg|ml|iu|ünite|g\b|[x×]\s*\d)/iu.test(line)))continue;
+    }
+    const current=get(id).value;
+    if(!current.trim())chosen.push({id,value});
+    else if(same(current)!==same(value))continue;
+    handled.add(key);
+   }
+   const blocks=[];
+   for(const {date,parts} of r.sections){
+    const lines=[];
+    for(const p of parts){
+     if(handled.has(p.key))continue;
+     if(p.key==="plan")lines.push("Önceki plan: "+p.value.split("\n").join(" / "));
+     else if(p.key==="follow")lines.push(p.value);
+     else if(p.key==="complaint")lines.push("Önceki şikâyetler: "+p.value);
+     else lines.push(renderPart(p));
+    }
+    if(!lines.length)continue;
+    // A history block above a visit may already carry its following date.
+    const previous=blocks.at(-1);
+    if(date&&previous?.date===date)previous.lines.push(...lines);
+    else blocks.push({date,lines});
+   }
+   const existing=get("followupNarrative").value;
+   const additions=blocks.map(({date,lines})=>{
+    const heading=!date?"Önceki not:":date==="Tüm kontroller"?date+" ("+r.links.map(l=>l.date).join(", ")+"):":date+" KONTROL:";
+    return [heading,...lines].join("\n");
+   }).filter(block=>!("\n"+existing.trim()+"\n").includes("\n"+block+"\n"));
+   if(additions.length){
+    const joiner=existing.trim()?(existing.endsWith("\n")?"\n":"\n\n"):"";
+    chosen.push({id:"followupNarrative",value:existing+joiner+additions.join("\n\n")});
+   }
+   if(!chosen.length){
+    say("Eklenecek yeni bilgi yok. Form değişmedi.","لا توجد معلومات جديدة لإضافتها. لم يتغير النموذج.");return;
+   }
+   const count=chosen.length-(additions.length?1:0);
+   commit(chosen);
+   const message=[count?count+" boş alan dolduruldu.":"",additions.length?"Kalan metin TAKİP sonuna eklendi.":""].filter(Boolean).join(" ");
+   say(message+" Aktarılan bilgileri doğrulayın.",
+    "عُبّئ "+count+" من الحقول الفارغة. "+(additions.length?"أُضيف باقي النص في نهاية المتابعة. ":"")+"تحقّق من البيانات المنقولة.");
+  }
   function apply(){
    const chosen=candidates.filter(c=>c.check.checked);
    if(!chosen.length||stale)return;
@@ -401,9 +480,7 @@
     closeReview();say("Form değişti. Alanları yeniden seçin. Hiçbir bilgi aktarılmadı.","تغير النموذج. أعد اختيار الحقول. لم يتم النقل.",true);return;
    }
    const count=chosen.length;
-   undo=chosen.map(({id,value})=>({id,value,old:get(id).value}));
-   for(const x of undo)get(x.id).value=x.value;
-   closeReview();refresh();actions();
+   commit(chosen);
    say(count+" alan aktarıldı. Formu kontrol edin.","تم نقل "+count+" من الحقول. راجع النموذج.");
   }
   el("Undo").onclick=()=>{
@@ -430,7 +507,7 @@
    dirty=true;reviewData=null;closeReview();resetStats();actions();
    say("Elle düzenlenen metin kopyalanır. Aktarım seçimlerini bu metinden yapabilirsiniz.","سيُنسخ النص المعدل يدويًا ويمكن اختيار الحقول منه.");
   });
-  el("Run").onclick=run;el("Choose").onclick=choose;el("Apply").onclick=apply;el("Cancel").onclick=closeReview;
+  el("Run").onclick=run;el("Quick").onclick=quickTransfer;el("Choose").onclick=choose;el("Apply").onclick=apply;el("Cancel").onclick=closeReview;
   actions();
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);

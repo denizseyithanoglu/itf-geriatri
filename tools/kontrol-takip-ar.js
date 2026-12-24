@@ -4,7 +4,7 @@
 window.FollowupArabic = (() => {
  const labels = {
   "Önceki Probel notlarını düzenle":"تنظيم ملاحظات بروبل السابقة",
-  "Tek hastanın kimliksiz notlarını alt alta yapıştırın. Tarihsiz notları ayrı bir satırdaki --- ile ayırabilirsiniz. Metin bu sayfada işlenir ve geçici taslağa kaydedilmez.":"ألصق ملاحظات مريض واحد دون بيانات تعريفية. افصل الملاحظات غير المؤرخة بسطر فيه --- . تتم المعالجة في الصفحة ولا يُحفظ النص في المسودة.",
+  "Bir hastanın kimliksiz notlarını alt alta yapıştırın. Tarihsiz notları ayrı bir satırdaki --- ile ayırabilirsiniz. Yalnızca forma aktarılan bilgiler bu sekmenin geçici taslağına kaydedilir.":"ألصق ملاحظات مريض واحد دون بيانات تعريفية. افصل الملاحظات غير المؤرخة بسطر فيه --- . تُحفظ فقط البيانات المنقولة إلى النموذج في المسودة المؤقتة لعلامة التبويب هذه.",
   "Önceki notlar":"الملاحظات السابقة",
   "Notları düzenle":"تنظيم الملاحظات",
   "Bu alanı temizle":"مسح هذا القسم",
@@ -12,7 +12,8 @@ window.FollowupArabic = (() => {
   "Düzenlenebilir önizleme":"معاينة قابلة للتعديل",
   "Metni kopyala":"نسخ النص",
   "Forma aktarılacakları seç":"اختيار ما سيُنقل إلى النموذج",
-  "Tarihleri, dozları ve olumsuz ifadeleri kaynaktan doğrulayın. Yalnızca seçtiğiniz bilgiler boş form alanlarına aktarılır.":"تحقق من التواريخ والجرعات والنفي في الأصل. تُنقل المعلومات المحددة فقط إلى الحقول الفارغة.",
+  "Tüm notu hızlıca aktar":"نقل الملاحظة كاملة بسرعة",
+  "Hızlı aktarım uygun boş alanları doldurur. Farklı sürümler ve kalan metin TAKİP sonuna eklenir. Aktarılan ilaçları ve tarihleri doğrulayın.":"يملأ النقل السريع الحقول الفارغة المناسبة ويضيف الصيغ المختلفة والنص المتبقي إلى نهاية المتابعة. تحقّق من الأدوية والتواريخ المنقولة.",
   "Farklı kayıtları karşılaştır":"مقارنة السجلات المختلفة",
   "Boş alanlara aktar":"نقل إلى الحقول الفارغة",
   "Güncelliğini doğruladığınız her bölüm için bir kayıt seçin. Eski plan yalnızca önceki öneri olarak TAKİP alanına alınabilir.":"اختر سجلاً واحدًا لكل قسم بعد التأكد من أنه ما زال صحيحًا. تُنقل الخطة السابقة إلى خانة المتابعة فقط كتوصيات سابقة.",

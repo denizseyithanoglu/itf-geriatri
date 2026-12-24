@@ -24,6 +24,66 @@ async function test(){
   const original=snapshot(),initial=get("noteContent").textContent;
   const a="01.03.2026 KONTROL:\nTanılar: HT\nKullandığı ilaçlar: A 2,5 mg\nGeriatrik sorgu: Düşme -\nLab: 09.02.2026 T-skoru -2,6\nPlan:\n1- Örnek A";
   const b="KONTROL: 04/11/26\nHast: HT\nKİ: A 5 mg\nGSS: Düşme +\nTETKİKLER\n12/05/2024 Hb 12\nPLAN:\n1. Örnek B";
+  // Full transfer works from the pasted text. Keep different versions linked to their visit.
+  assert(pr("Quick").disabled);
+  const batch=[a,a,b,b].join("\n");
+  const quick=value=>{edit(pr("Source"),value);pr("Quick").click()};
+  get("followupNarrative").value="Bugünkü ilk not";
+  get("planNarrative").value="1. Bugünkü plan";
+  get("chiefComplaint").value="Bugünkü yakınma";
+  const manual=snapshot();
+  quick(batch);
+  const history=get("followupNarrative").value;
+  assert.equal(get("diseasesNarrative").value,"HT");
+  assert(!history.includes("Hast: HT"));
+  assert.match(history,/^Bugünkü ilk not\n\n.*01\/03\/26.*\nKİ: A 2,5 mg[\s\S]*Düşme -[\s\S]*T-skoru -2,6[\s\S]*Önceki plan: 1- Örnek A[\s\S]*04\/11\/26.*\nKİ: A 5 mg[\s\S]*Düşme \+[\s\S]*Hb 12[\s\S]*Önceki plan: 1[.] Örnek B/);
+  assert.equal(get("medicationsNarrative").value,"");
+  assert.equal(get("chiefComplaint").value,"Bugünkü yakınma");
+  assert.equal(get("planNarrative").value,"1. Bugünkü plan");
+  assert.equal(get("visitDate").value,JSON.parse(original).visitDate);
+  for(const k of ["labNarrative","ger_fall_status","patientName","tc","age","sex"])assert.equal(get(k).value,"");
+  for(const note of [w.generateNote(),w.generateSummaryNote()]){
+   assert(note.includes("TAKİP:\n-Bugünkü ilk not"));
+   assert(note.includes("T-skoru -2,6"));
+   assert(note.endsWith("PLAN:\n1- Bugünkü plan"));
+  }
+  assert.equal(w.capture().fields.followupNarrative,history);
+  pr("Quick").click();assert.equal(history,get("followupNarrative").value);
+  pr("Undo").click();assert.equal(snapshot(),manual);
+  get("diseasesNarrative").value="Mevcut tanı";
+  run("Hast: Eski tanı\nBilinmeyen bölüm: Sakla | + / -\nKİ: A 0,25 mg\nEğitim: Lise");
+  edit(pr("Result"),pr("Result").value.replace("0,25 mg","0,5 mg"));
+  pr("Quick").click();
+  assert.equal(get("education").value,"Lise");
+  assert.equal(get("medicationsNarrative").value,"A 0,5 mg");
+  assert.equal(get("diseasesNarrative").value,"Mevcut tanı");
+  assert(get("followupNarrative").value.includes("Hast: Eski tanı"));
+  assert(get("followupNarrative").value.includes("Bilinmeyen bölüm: Sakla | + / -"));
+  assert(!get("followupNarrative").value.includes("0,5 mg"));
+  get("education").value="Elle düzeltildi";pr("Undo").click();
+  assert.equal(get("education").value,"Elle düzeltildi");
+  assert.equal(get("followupNarrative").value,"Bugünkü ilk not");
+  get("patientName").value="TEST B";
+  const protectedFields=snapshot();
+  quick("Hasta: TEST A\nHast: HT\nGSS: Örnek");assert.equal(snapshot(),protectedFields);
+  quick("Hasta: TEST A\n---\nHasta: TEST B\nGSS: Düşme +");
+  assert(pr("Quick").disabled);assert.equal(snapshot(),protectedFields);
+  for(const id of ["patientName","diseasesNarrative","education","chiefComplaint","planNarrative","followupNarrative"])get(id).value="";
+  quick("Başlıksız serbest not. Değer -2,6 ve doz 1,25.");
+  assert(get("followupNarrative").value.includes("Başlıksız serbest not. Değer -2,6 ve doz 1,25."));
+  pr("Undo").click();assert.equal(snapshot(),original);
+  quick("10.11.2026 KONTROL:\nHast: HT\nKomşusu alışverişe yardım ediyor.\nAŞILAR: Tdap\nSosyal durum: Yalnız\nKİ: Örnek A 2 mg\nArtık kullanmıyor.");
+  assert.equal(get("diseasesNarrative").value,"HT");
+  assert.equal(get("vaccinesOther").value,"Tdap");
+  assert.equal(get("medicationsNarrative").value,"");
+  assert.match(get("followupNarrative").value,/10\/11\/26 KONTROL:[\s\S]*Komşusu alışverişe yardım ediyor\.[\s\S]*Örnek A 2 mg\nArtık kullanmıyor\.[\s\S]*Sosyal durum: Yalnız/);
+  pr("Undo").click();assert.equal(snapshot(),original);
+  quick("05.04.26 KONTROL:\nKİ: A 2 mg\nGSS: İlk\n08.06.26 KONTROL:\nGSS: Son");
+  assert.equal(get("medicationsNarrative").value,"");
+  assert.match(get("followupNarrative").value,/05\/04\/26 KONTROL:\nKİ: A 2 mg/);
+  pr("Undo").click();assert.equal(snapshot(),original);
+  pr("Clear").click();
+  w.sessionStorage.clear(); // Start preview-only checks with a fresh tab draft.
   const output=run([a,a,b,b].join("\n"));
   assert.equal((output.match(/KONTROL:/g)||[]).length,2);
   assert.equal((output.match(/Hast: HT/g)||[]).length,1);
@@ -81,7 +141,7 @@ async function test(){
   pr("Clear").click();assert(!pr("Source").value&&!pr("Result").value);
   assert.equal(get("medicationsNarrative").value,"Manuel");
   assert.deepEqual(errors,[]);
-  console.log("PASS Probel chronology, deduplication, variations, preservation, copy, review, transfer, undo, language and draft isolation");
+  console.log("PASS Probel quick transfer, dated fallback, chronology, deduplication, variations, preservation, copy, review, transfer, undo, language and draft isolation");
  }finally{w.close()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
