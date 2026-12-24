@@ -41,6 +41,8 @@ async function test(){
   const options=()=>[...pr("Choices").querySelectorAll("input")];
   const select=s=>options().find(i=>i.parentElement.textContent.includes(s)).click();
   assert(!options().some(i=>i.checked));assert(pr("Apply").disabled);
+  assert(options().some(i=>i.parentElement.textContent==="Tüm kontroller\nHT"));
+  assert(!options().some(i=>i.parentElement.textContent==="01/03/26\nHT"));
   select("HT");select("A 2,5 mg");select("A 5 mg");select("Örnek B");
   assert.equal(options().filter(i=>i.checked).length,3);
   pr("Apply").click();

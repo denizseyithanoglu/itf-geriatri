@@ -181,7 +181,7 @@
    const n=(seenDates.get(r.date)||0)+1;seenDates.set(r.date,n);r.caption=r.date+" ("+n+")";
   }
   for(let i=0;i+1<rows.length;i++){
-   if(!rows[i].control&&rows[i+1].date&&rows[i].parts.some(p=>p.key==="patient"||p.key===profileStart)){
+   if(!rows[i].control&&rows[i+1].date&&!rows[i+2]?.control&&rows[i].parts.some(p=>p.key==="patient"||p.key===profileStart)){
     rows[i].caption=rows[i+1].caption||rows[i+1].date;
    }
   }
@@ -253,7 +253,7 @@
    if(text)n.textContent=text;
    parent.append(n);return n;
   }
-  let dirty=false,stale=true,undo=[],candidates=[],sourceIds=null;
+  let dirty=false,stale=true,undo=[],candidates=[],sourceIds=null,reviewData=null;
   function actions(){
    const disabled=stale||!out.value.trim();
    el("Copy").disabled=el("Choose").disabled=disabled;
@@ -271,7 +271,7 @@
    el("Diff").open=false;
   }
   function staleInput(){
-   closeReview();resetStats();stale=true;actions();out.disabled=true;
+   closeReview();resetStats();reviewData=null;stale=true;actions();out.disabled=true;
    say(out.value?"Kaynak değişti. Notları yeniden düzenleyin.":"",out.value?"تغير النص الأصلي. أعد تنظيم الملاحظات.":"");
   }
   function compare(box,rows){
@@ -328,6 +328,9 @@
    const r=parse(src.value,el("Dates").checked);
    closeReview();resetStats();sourceIds=r.ids;
    dirty=false;stale=r.mixed||!r.output;out.value=stale?"":r.output;out.disabled=stale;actions();
+   // The compact preview moves common history above the dates. Keep the
+   // original provenance until the clinician explicitly edits that preview.
+   reviewData=stale?null:r;
    if(r.mixed){say("Farklı hasta adları veya kimlik numaraları bulundu. Notları hasta başına ayrı düzenleyin.","توجد أسماء أو أرقام هوية مختلفة. نظّم ملاحظات كل مريض على حدة.",true);return}
    if(stale){say("Metin bulunamadı.","لم يتم العثور على نص.",true);return}
    showStats(r);say("Önizleme hazır. Form değişmedi.","المعاينة جاهزة. لم يتغير النموذج.");
@@ -354,7 +357,7 @@
   function choose(){
    if(!el("Review").hidden){closeReview();return}
    if(stale)return;
-   const r=parse(out.value);
+   const r=reviewData||parse(out.value);
    if(mismatch(r)){say("Hasta bilgileri eşleşmiyor. Aktarım yapılmadı.","بيانات المريض غير متطابقة. لم يتم النقل.",true);return}
    closeReview();
    let occupied=0;
@@ -424,7 +427,7 @@
   src.addEventListener("input",staleInput);
   el("Dates").onchange=staleInput;
   out.addEventListener("input",()=>{
-   dirty=true;closeReview();resetStats();actions();
+   dirty=true;reviewData=null;closeReview();resetStats();actions();
    say("Elle düzenlenen metin kopyalanır. Aktarım seçimlerini bu metinden yapabilirsiniz.","سيُنسخ النص المعدل يدويًا ويمكن اختيار الحقول منه.");
   });
   el("Run").onclick=run;el("Choose").onclick=choose;el("Apply").onclick=apply;el("Cancel").onclick=closeReview;
