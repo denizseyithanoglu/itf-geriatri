@@ -20,6 +20,9 @@ window.FollowupArabic = (() => {
   "♀ Kadın":"أنثى",
   "♂ Erkek":"ذكر",
   "Kontrol Tarihi":"تاريخ المتابعة",
+  "Eğitim durumu":"المستوى التعليمي",
+  "Meslek / İş durumu":"المهنة والوضع الوظيفي",
+  "Diş çürüğü":"تسوّس الأسنان",
   "Ek Notlar":"ملاحظات إضافية",
   "Hastalıklar":"الأمراض",
   "Ameliyatlar":"العمليات الجراحية",
@@ -63,7 +66,6 @@ window.FollowupArabic = (() => {
   "Tetanoz":"الكزاز",
   "İnfluenza":"الإنفلونزا",
   "Herpes Zoster":"الحزام الناري",
-  "RSV":"الفيروس المخلوي التنفسي",
   "Diğer Aşılar / Ek Not":"تطعيمات أخرى / ملاحظات إضافية",
   "Aktif Yakınma ve Geriatrik Sorgu":"الشكوى الحالية وتقييم مشكلات كبار السن",
   "Aktif Yakınması":"الشكوى الحالية",
@@ -119,6 +121,8 @@ window.FollowupArabic = (() => {
  const hints = {
   "Tetkik önerisi, ilaç değişikliği, kontrol hatırlatması…":"فحوصات مقترحة، تغيير دواء، تذكير بالمتابعة…",
   "11 haneli":"11 رقمًا",
+  "Örn. Lisans mezunu":"مثال، حاصل على البكالوريوس",
+  "Örn. Emekli inşaat mühendisi":"مثال، مهندس مدني متقاعد",
   "Ad Soyad":"الاسم واللقب",
   "Hasta bilgileri ve anamnez için kısa ek açıklama…":"معلومات موجزة عن المريض وتاريخه المرضي…",
   "Tanı / işlem, tarih ve açıklamalar…":"التشخيص أو الإجراء والتاريخ والتفاصيل…",
@@ -137,7 +141,7 @@ window.FollowupArabic = (() => {
   "Açıklama":"ملاحظة",
   "Diğer geriatrik bulgular":"نتائج أخرى لتقييم كبار السن",
   "Örn. 10.2026: HGB 11,2 g/dL; kreatinin 1,1 mg/dL. Önceki değerlere göre değişim…":"مثال، الهيموغلوبين والكرياتينين في أكتوبر 2026 والتغيّر عن القيم السابقة…",
-  "Önceki öneriler, yapılıp yapılmadığı, sonuçlar, başvurular, ilaç değişiklikleri…":"التوصيات السابقة ومدى تطبيقها والنتائج والزيارات الطبية والتغييرات في الأدوية…",
+  "Her takip maddesini ayrı satıra yazın.":"اكتب كل بند من بنود المتابعة في سطر مستقل.",
   "1. Laboratuvar tetkikleri…":"التحاليل المخبرية…"
  };
  const accessible = {

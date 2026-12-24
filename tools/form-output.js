@@ -25,8 +25,8 @@
   window.addEventListener('beforeprint', preparePrint);
   window.addEventListener('afterprint', restorePrint);
  }
- async function copySummary(content) {
-  const text = cleanSummary(content);
+ function copySummary(content) { return copyPlainText(cleanSummary(content)); }
+ async function copyPlainText(text) {
   try {
    if (window.isSecureContext && navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(text);
@@ -51,5 +51,5 @@
   preparePrint();
   try { window.print(); } catch (error) { restorePrint(); throw error; }
  }
- window.FormOutput = {cleanSummary, filename, configurePrint, copySummary, print};
+ window.FormOutput = {cleanSummary, filename, configurePrint, copySummary, copyPlainText, print};
 })();

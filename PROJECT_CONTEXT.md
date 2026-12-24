@@ -1,6 +1,6 @@
 # İTF Geriatri — project context
 
-Updated: 2026-12-23. Keep this file short and update only when project structure or important decisions change.
+Updated: 2026-12-24. Keep this file short and update only when project structure or important decisions change.
 
 ## Project
 - Repository: https://github.com/denizseyithanoglu/itf-geriatri (default branch: `main`)
@@ -14,6 +14,7 @@ Updated: 2026-12-23. Keep this file short and update only when project structure
 - Kontrol/Takip has an optional Turkish–Arabic view at `tools/kontrol-takip.html?lang=tr-ar`. Keep labels in `tools/kontrol-takip-ar.js` in sync with the form. Both views share field IDs and Turkish option values. Notes, copy and print retain Turkish labels and the original free text.
 - Kontrol/Takip geriatric screen: six cards per desktop row (responsive), one GYA/EGYA numeric card (`adl` 0–6, `iadl` 0–8), separate chewing (`chew`) and swallowing (`swallow`) questions, "Uyku Bozukluğu" label; typing an explicit PLAN number must not auto-prefix it again.
 - Kontrol/Takip TAKİP (`#followupSection`) and PLAN (`#planSection`) are distinct, independently resettable sections. Bottom toolbar exposes dedicated Özet Yazdır, Özet Kopyala, and Detaylı Yazdır actions; hidden `#noteMode` still drives report mode and PDF naming.
+- Kontrol/Takip reports keep education, occupation and explicit dental caries status. Use the same field-based sequence for both reports and plain-text copy. Complaints precede history and medication, then vaccines (no RSV prompt), screening, osteoporosis and a single dated DD/MM/YY KONTROL heading before GSS, tests, follow-up and plan. Preserve free-text line breaks, signs and decimal doses.
 - Kontrol/Takip Post-it: draggable via `#scratchDragHandle`, viewport-bounded, position in tab-scoped sessionStorage. Scratch notes enter PLAN **only** via `PLAN'a Aktar`, not on scroll/focus/blur/show/copy/print; scratch draft is still saved locally.
 - İlk Muayene clipboard only: `summaryAsText()` renders the approved Probel compact format, omitting IDs, blank fields, counts, glasses, RSV, duplicate osteoporosis habits, preliminary diagnoses and clinician. Explicit positive/negative statuses use +/-, four tabs are separated by one blank line; FM/NM each have a single line. Screen summaries and print layouts remain independent.
 - Report/output logic: `tools/form-output.js`. Online KGD has a local plain-text copy action beside each tab summary print action and a separate full-summary copy action on the KGD Özeti tab.

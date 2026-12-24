@@ -68,6 +68,8 @@ async function run(file){
   w.document.getElementById('patientName').value='Çağrı Öztürk';w.document.getElementById('visitDate').value='2026-11-18';
   const get=id=>w.document.getElementById(id);
   const click=selector=>w.document.querySelector(selector).click();
+  get('education').value='Lisans mezunu';
+  get('occupation').value='Emekli mühendis';
   get('smoking').value='Bırakmış';
   get('teeth').value='Total protez';
   get('weight').value='72';get('height').value='170';
@@ -87,15 +89,51 @@ async function run(file){
   assert.equal(w.eval('generateSummaryNote()'),summary);
   assert.equal(get('bmiValue').textContent,'24,9');
   assert(get('screen_prostate_note').disabled);
-  click('[data-answer-target="vax_rsv_status"][data-answer-value="Reddetti"] bdi');
+  assert(!get('vax_rsv_status')&&!get('vax_rsv_note'));
+  click('[data-answer-target="vax_zoster_status"][data-answer-value="Reddetti"] bdi');
+  click('[data-answer-target="dentalCaries"][data-answer-value="Var"] bdi');
+  click('[data-answer-target="ger_fear_status"][data-answer-value="Hayır"] bdi');
+  click('[data-answer-target="ger_dizziness_status"][data-answer-value="Evet"] bdi');
+  get('diseasesNarrative').value='HT (2004)';
+  get('medicationsNarrative').value='1. İlaç A 2,5 mg 1x1\n2. İlaç B 0.5 mg';
+  get('screen_colonoscopy_note').value='2018';
+  get('osteoporosis').value='T-skoru -2,6';
+  get('ger_homeBP_note').value='124/72';
+  get('ger_fall_note').value='Son 12 ayda 2 düşme.';
+  get('labNarrative').value='Test: Yok\nSol | Sağ';
+  get('followupNarrative').value='-İlk madde\nİkinci madde';
+  get('planNarrative').value='1- Kontrol\n2. Tetkik';
+  get('scratchText').value='aktarma';
+  const filled=w.eval('capture().fields');
+  assert.equal(filled.education,'Lisans mezunu');
+  assert.equal(filled.occupation,'Emekli mühendis');
+  assert.equal(filled.dentalCaries,'Var');
   get('chiefComplaint').value='تجربة';
   get('chiefComplaint').dispatchEvent(new w.Event('input',{bubbles:true}));
   const result=w.eval('generateNote()');
-  assert(result.includes('RSV: Reddetti')&&result.includes('تجربة'));
+  assert(result.includes('Zona aşısı reddedildi')&&result.includes('تجربة'));
   assert(!result.includes('رفض'));
   get('copySummaryNote').click();await new Promise(r=>setTimeout(r,20));
-  assert(copied.includes('Çağrı')&&copied.includes('تجربة')&&copied.includes('RSV: Ret'));
-  assert(!copied.includes('|')&&!copied.includes('أقلع'));
+  assert.equal(copied,get('noteContent').textContent);
+  assert.equal(copied,w.eval('generateSummaryNote()'));
+  for(const text of [copied,result]){
+   const sequence=['Çağrı','Lisans mezunu','Emekli mühendis','AKTİF ŞİKAYETLER: تجربة',
+    'Hast: HT (2004)','Kİ: İlaç A 2,5 mg 1x1','İlaç B 0.5 mg','AŞILAR: Zona aşısı reddedildi',
+    'TARAMALAR:\n','Osteoporoz: T-skoru -2,6','Diş çürüğü +','18/11/26 KONTROL:\nGSS: Son 12 ayda 2 düşme.',
+    'Düşme korkusu -','Baş dönmesi +','Evde TA 124/72 mmHg','Yutma güçlüğü -',
+    'TETKİKLER\nTest: Yok\nSol | Sağ','TAKİP:\n-İlk madde\n-İkinci madde','PLAN:\n1- Kontrol\n2- Tetkik'];
+   let previous=-1;
+   for(const item of sequence){
+    const pos=text.indexOf(item);
+    assert(pos>previous,'Missing or misplaced '+item+'\n'+text);previous=pos;
+   }
+   assert(!/18\.11\.2026|Kontrol Tarihi|RSV|أقلع|aktarma|—|−/.test(text));
+   assert.equal(text.split('18/11/26').length,2);
+   assert.equal(text.split('|').length,2,'Only the literal user-entered bar is retained');
+  }
+  assert(!summary.includes('Diş çürüğü'));
+  assert(!summary.includes('Düşme korkusu'));
+  assert.equal(w.eval('planItems("1. 0.5 mg\\n2- 1-2 hafta\\n-2,6").join(",")'),'0.5 mg,1-2 hafta,-2,6');
   get('followupTr').click();
   assert(!w.document.querySelector('.form-paper .ar-label'));
   assert.equal(w.eval('generateNote()'),result);

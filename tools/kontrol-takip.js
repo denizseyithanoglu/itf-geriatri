@@ -23,8 +23,7 @@ const VACCINES=[
  ["pneumococcal","Pnömokok"],
  ["tetanus","Tetanoz"],
  ["influenza","İnfluenza"],
- ["zoster","Herpes Zoster"],
- ["rsv","RSV"]
+ ["zoster","Herpes Zoster"]
 ];
 // Clinical order is row-major. Existing field IDs are preserved for draft restoration.
 const GERIATRIC=[
@@ -284,13 +283,13 @@ function legacyDraftFields(draft){
  return fields;
 }
 function planItems(str){
- return String(str||"").split(/\r?\n/).map(s=>s.replace(/^\s*(?:(?:\d+[.)]|[-•*])\s*)+/,"").trim()).filter(Boolean);
+ return String(str||"").split(/\r?\n/).map(s=>s.replace(/^\s*(?:\d{1,3}[.)-](?!\d)|[•*]|-(?!\d))\s*/,"").trim()).filter(Boolean);
 }
 function numberedPlan(lines){
  return lines.map((line,i)=>(i+1)+". "+line).join("\n");
 }
 function ensureFirstNumber(area){
- if(!area.value.trim()||/^\s*\d+(?:[.)]|$)/.test(area.value))return;
+ if(!area.value.trim()||/^\s*\d+(?:[.)-]|$)/.test(area.value))return;
  const start=area.selectionStart,end=area.selectionEnd;
  area.value="1. "+area.value;
  area.setSelectionRange(start+3,end+3);
@@ -430,16 +429,6 @@ function initScratchAndPlan(){
  updateScratchStatus();
 }
 
-function textPair(name,detail){
- return [name,detail].filter(populated).join(detail&&name?" — ":"");
-}
-function statusDetail(prefix,id){
- const status=val(prefix+"_"+id+"_status"),note=val(prefix+"_"+id+"_note");
- return status||note?[status,note].filter(populated).join(status&&note?" — ":""):"";
-}
-function datedDate(iso){
- return /^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.slice(8)+"."+iso.slice(5,7)+"."+iso.slice(0,4):iso;
-}
 function calculateBMI(height,weight){
  const h=Number(String(height).replace(",",".")),w=Number(String(weight).replace(",","."));
  if(!Number.isFinite(h)||!Number.isFinite(w)||h<=0||w<=0)return "";
@@ -449,127 +438,148 @@ function updateBMI(){
  const output=$("bmiValue");
  if(output)output.textContent=calculateBMI(val("height"),val("weight")).replace(".",",")||"—";
 }
-const SHORT_LABELS={
- "T.C. Kimlik No":"TC","Hasta":"Ad","Kontrol Tarihi":"T","Yaş/Cinsiyet":"Y/C",
- "Ek Notlar":"Ek","HASTALIKLAR":"Tanı","AMELİYATLAR":"Op","ALIŞKANLIKLAR":"Alışk",
- "İLAÇLAR":"İlaç","OSTEOPOROZ, KIRIK, DİŞLER VE TEDAVİLER":"Kemik/diş",
- "Osteoporoz sorgusu":"OP/DXA","Kırık öyküsü":"Kırık","Tedaviler":"Ted","Diğer notlar":"Ek",
- "TARAMALAR":"Tar","AŞILAMALAR":"Aşı","AKTİF YAKINMA":"Şik","GERİATRİK SORGU":"GS",
- "LABORATUVAR VE TETKİKLER":"Lab/Tet","TAKİP":"Takip",
- "Takip — Önceki Önerilerin Değerlendirilmesi":"Takip","PLAN":"Plan",
- "Düşme (son 6 ay içinde)":"Düşme/6ay","Düşme Korkusu":"Düşme kork.",
- "Baston Kullanımı":"Baston","Baş Dönmesi":"Baş dön.","Ortostatizm":"Ortost","Evde TA":"TA",
- "Boy (cm)":"Boy","Kilo (kg)":"Kilo","Kilo Kaybı":"Kilo kaybı","Çiğneme Güçlüğü":"Çiğneme","Yutma Güçlüğü":"Yutma",
- "Üriner İnkontinans":"Üİ","Fekal İnkontinans":"Fİ","Kabızlık":"Kabız",
- "REM Uyku Davranış Bozukluğu":"RDB","Unutkanlık (yeni başlangıç / son 6 ayda artış)":"Unutkanlık/6ay",
- "GYA (/6)":"GYA","EGYA (/8)":"EGYA","Görme Sorunu":"Görme sor.","İşitme Sorunu":"İşitme sor.",
- "Gastroskopi / Endoskopi":"EGD","Kolonoskopi":"Kolonosk","Abdominal Aort Anevrizması":"AAA",
- "Mamografi":"Mammo","Pnömokok":"Pnöm","İnfluenza":"Grip","Herpes Zoster":"Zona",
- "Diğer taramalar":"Ek tar","Diğer aşılar":"Ek aşı","Ek Not":"Ek","Sigara Ek Bilgi":"Sigara ek"
-};
-function generateSummaryNote(){
- return generateNote(false).split("\n").map(line=>{
-  let text=line.trim();
-  for(const [full,short] of Object.entries(SHORT_LABELS)){
-   if(text.startsWith(full+":")){text=short+text.slice(full.length);break}
+// Build both reports from fields. Never abbreviate or split the completed note.
+const EMPTY_NOTE="Henüz veri girilmedi. Formu doldurdukça klinik not burada oluşacaktır.";
+const joinValues=(values,separator=", ")=>values.filter(populated).join(separator);
+const fieldLine=(label,value)=>populated(value)?label+": "+value:"";
+const sentence=value=>value&&!/[.!?…]$/.test(value)?value+".":value;
+const signs={Evet:"+",Hayır:"-",Var:"+",Yok:"-"};
+function withDetail(text,note){
+ return text&&note?text+" ("+note+")":text||note;
+}
+function visitHeading(){
+ const date=val("visitDate");
+ return (date?date.replace(/^\d{2}(\d\d)-(\d\d)-(\d\d)$/,"$3/$2/$1")+" ":"")+"KONTROL:";
+}
+function vaccineLines(detailed){
+ const given=[],other=[];
+ for(const [id,name] of VACCINES){
+  const status=val("vax_"+id+"_status"),note=val("vax_"+id+"_note");
+  if(!status&&!note)continue;
+  const label=id==="zoster"?"Zona":name;
+  if(!status){other.push(fieldLine(label,note));continue}
+  if(status!=="Var"){
+   const answer=status==="Yok"?"yok":status==="Reddetti"?"reddedildi":status;
+   other.push(withDetail(label+" aşısı "+answer,note));
+   continue;
   }
-  // Abbreviate only structured answers; preserve free-text findings, doses and negations.
-  text=text.replace(/: (Evet|Hayır|Var|Yok|Reddetti)(?= —|$)/,(_,answer)=>": "+({Evet:"+",Hayır:"−",Var:"+",Yok:"−",Reddetti:"Ret"}[answer]));
-  return text;
- }).filter(Boolean).join(" | ");
-}
-function selectedNote(){
- return val("noteMode")==="summary"?generateSummaryNote():generateNote();
-}
-function generateNote(horizontal=true){
- const lines=[],push=txt=>{
-  if(!populated(txt))return;
-  if(lines.length&&/^(?:HASTALIKLAR|AMELİYATLAR|ALIŞKANLIKLAR|İLAÇLAR|OSTEOPOROZ, KIRIK, DİŞLER VE TEDAVİLER|TARAMALAR|AŞILAMALAR|AKTİF YAKINMA|GERİATRİK SORGU|TAKİP\/PLAN|LABORATUVAR VE TETKİKLER|PLAN)(?::| —)/.test(txt))
-   lines.push("");
-  lines.push(txt);
- };
- const list=(title,entries)=>{
-  if(!entries.length)return;
-  push(title+":");
-  const numbered=entries.map((entry,i)=>(i+1)+". "+entry);
-  if(horizontal)push(numbered.join(" · "));else numbered.forEach(push);
- };
- const intro=[];
- if(val("tc"))intro.push("T.C. Kimlik No: "+val("tc"));
- if(val("patientName"))intro.push("Hasta: "+val("patientName"));
- if(val("visitDate"))intro.push("Kontrol Tarihi: "+datedDate(val("visitDate")));
- const demographic=[
-  val("age")?val("age")+" yaş":null,
-  val("sex")||null
- ].filter(Boolean);
- if(intro.length)push(intro.join(" | "));
- if(demographic.length)push("Yaş/Cinsiyet: "+demographic.join(" · "));
- if(val("patientExtra"))push("Ek Notlar: "+val("patientExtra"));
- if(val("diseasesNarrative")){push("HASTALIKLAR:");push(val("diseasesNarrative"))}
- if(val("surgeriesNarrative")){push("AMELİYATLAR:");push(val("surgeriesNarrative"))}
- const habits=[];
- if(val("smoking")||val("smokingNote"))habits.push("Sigara: "+statusDetailFromFields("smoking","smokingNote"));
- if(val("alcohol")||val("alcoholNote"))habits.push("Alkol: "+statusDetailFromFields("alcohol","alcoholNote"));
- if(habits.length)push("ALIŞKANLIKLAR: "+habits.join("; "));
- list("İLAÇLAR",planItems(val("medicationsNarrative")));
- const background=[
-  ["Osteoporoz sorgusu",val("osteoporosis")],
-  ["Dişler",textPair(val("teeth"),val("teethNote"))],
-  ["Kırık öyküsü",val("fractureHistory")],
-  ["Tedaviler",val("treatments")],
-  ["Diğer notlar",val("osteoporosisOther")]
- ].filter(([,v])=>populated(v));
- if(background.length){push("OSTEOPOROZ, KIRIK, DİŞLER VE TEDAVİLER:");background.forEach(([k,v])=>push(k+": "+v))}
- const screenings=SCREENINGS.map(([id,name,sex])=>[name,sex&&val("sex")&&sex!==val("sex")?"":statusDetail("screen",id)]).filter(([,v])=>v);
- if(val("screeningOther"))screenings.push(["Diğer taramalar",val("screeningOther")]);
- if(screenings.length){push("TARAMALAR:");screenings.forEach(([n,v])=>push(n+": "+v))}
- const vaccines=VACCINES.map(([id,name])=>[name,statusDetail("vax",id)]).filter(([,v])=>v);
- if(val("vaccinesOther"))vaccines.push(["Diğer aşılar",val("vaccinesOther")]);
- if(vaccines.length){push("AŞILAMALAR:");horizontal?push(vaccines.map(([n,v])=>n+": "+v).join("; ")):vaccines.forEach(([n,v])=>push(n+": "+v))}
- if(val("chiefComplaint"))push("AKTİF YAKINMA: "+val("chiefComplaint"));
- const geriatric=GERIATRIC.map(([id,name,kind])=>{
-   if(kind==="measure"){
-    const value=val(id);
-    return [id==="adl"?"GYA":id==="iadl"?"EGYA":name,value?(value+(id==="height"?" cm":id==="weight"?" kg":"")):""];
-   }
-   if(kind==="text")return [name,val("ger_"+id+"_note")];
-   return [name,statusDetail("ger",id)];
- }).filter(([,v])=>populated(v));
- if(val("homePulse"))geriatric.push(["Nabız",val("homePulse")+"/dk"]);
- const bmi=calculateBMI(val("height"),val("weight"));
- if(bmi)geriatric.push(["BKİ",bmi.replace(".",",")+" kg/m²"]);
- if(val("geriatricOther"))geriatric.push(["Ek Not",val("geriatricOther")]);
- if(geriatric.length){
-  push("GERİATRİK SORGU:");
-  if(!horizontal)geriatric.forEach(([n,v])=>push(n+": "+v));
-  else{
-   const values=new Map(geriatric);
-   const row=names=>{
-    const entries=names.filter(name=>values.has(name)).map(name=>{
-     const text=name+": "+values.get(name);values.delete(name);return text;
-    });
-    if(entries.length)push(entries.join("; "));
-   };
-   row(["Düşme (son 6 ay içinde)"]);
-   row(["Düşme Korkusu","Baston Kullanımı","Evde TA","Nabız"]);
-   row(["Baş Dönmesi","Ortostatizm"]);
-   row(["İştah","Kilo Kaybı","Çiğneme Güçlüğü","Yutma Güçlüğü","Boy (cm)","Kilo (kg)","BKİ"]);
-   row(["Üriner İnkontinans","Fekal İnkontinans","Kabızlık"]);
-   row(["Uyku Bozukluğu","REM Uyku Davranış Bozukluğu"]);
-   row(["Unutkanlık (yeni başlangıç / son 6 ayda artış)","Anhedoni"]);
-   row(["GYA","EGYA","Görme Sorunu","İşitme Sorunu"]);
-   row([...values.keys()]);
+  // Reorder only an entire, unambiguous list of vaccine names and dates.
+  const parts=note.split(/,\s*/);
+  const doses=parts.map(part=>part.match(/^((?:\d{2}\.\d{2}\.)?\d{4})\s+(KPA-?\d+|PPSV-?\d+|PCV-?\d+|Tdap|Td)$/i));
+  if((id==="pneumococcal"||id==="tetanus")&&doses.every(m=>m&&
+      (id==="tetanus"?/^Td/i.test(m[2]):/^(KPA|PPSV|PCV)/i.test(m[2])))){
+   given.push(...doses.map(([,date,product])=>product+" ("+date+")"));
+  }else if(/^(?:\d{2}\.\d{2}\.)?\d{4}$/.test(note)){
+   given.push(withDetail(!detailed&&id==="influenza"&&given.length?"influenza":label,note));
+  }else{
+   given.push(withDetail(label+" aşısı var",note));
   }
  }
- if(val("labNarrative")){push("LABORATUVAR VE TETKİKLER:");push(val("labNarrative"))}
- if(val("followupNarrative")){push("TAKİP:");push(val("followupNarrative"))}
- const plan=planItems(val("planNarrative"));
- if(plan.length){push("PLAN:");push(plan.map((line,i)=>(i+1)+". "+line).join("\n"))}
- return lines.length?lines.join("\n"):"Henüz veri girilmedi. Formu doldurdukça klinik not burada oluşacaktır.";
+ const separator=detailed?"\n":" ";
+ const positives=detailed?given.map(sentence).join("\n"):sentence(given.join(", "));
+ return joinValues([positives,joinValues([...other.map(sentence),val("vaccinesOther")],separator)],"\n");
 }
-function statusDetailFromFields(a,b){
- const status=val(a),note=val(b);
- return [status,note].filter(populated).join(status&&note?" — ":"");
+function screeningLines(detailed){
+ const lines=[];
+ for(const [id,name,sex] of SCREENINGS){
+  if(sex&&val("sex")&&val("sex")!==sex)continue;
+  const status=val("screen_"+id+"_status"),note=val("screen_"+id+"_note");
+  if(!status&&!note)continue;
+  let label=({gastroscopy:"Endoskopi",aaa:"Abdominal aort taraması",prostate:"Prostat taraması"})[id]||name;
+  if(status==="Var"&&note){
+   // The selection describes whether the test was done, not its result.
+   const dated=note.match(/^((?:\d{2}\.\d{2}\.)?(?:19|20)\d\d)(?:\s+(.+))?$/);
+   let detail=dated?dated[2]||"":note;
+   if(!detailed&&id==="prostate"&&/^PSA\s+/i.test(detail)){
+    label="PSA";detail=detail.replace(/^PSA\s+/i,"");
+   }
+   lines.push(sentence(dated?joinValues([withDetail(label,dated[1]),detail]," "):fieldLine(label,detail)));
+  }else if(status){
+   const answer=({Yok:"yok",Var:"yapılmış",Reddetti:"reddedildi"})[status]||status;
+   lines.push(joinValues([sentence(label+" "+answer),sentence(note)]," "));
+  }else lines.push(fieldLine(label,note));
+ }
+ return joinValues([...lines,val("screeningOther")],"\n");
+}
+function geriatricLines(){
+ const entries={};
+ for(const [id,name,kind] of GERIATRIC){
+  if(kind==="measure"){
+   const value=val(id);
+   if(!value)continue;
+   if(id==="height")entries[id]="Boy "+value+" cm";
+   if(id==="weight")entries[id]="Kilo "+value.replace(".",",")+" kg";
+   if(id==="adl")entries[id]="GYA "+value+"/6";
+   if(id==="iadl")entries[id]="EGYA "+value+"/8";
+   continue;
+  }
+  const status=val("ger_"+id+"_status"),note=val("ger_"+id+"_note");
+  if(!status&&!note)continue;
+  if(id==="homeBP"){entries[id]="Evde TA "+note+" mmHg";continue}
+  // A note alone may describe a different interval than the six-month question.
+  if(!status&&id==="fall"){entries[id]=/düşme/i.test(note)?note:"Düşme öyküsü: "+note;continue}
+  const label=({fall:"Düşme (son 6 ay)",fear:"Düşme korkusu",cane:"Baston kullanımı",
+   dizziness:"Baş dönmesi",loss:"Kilo kaybı",chew:"Çiğneme güçlüğü",swallow:"Yutma güçlüğü",
+   urinary:"Üriner inkontinans",fecal:"Fekal inkontinans",sleep:"Uyku bozukluğu",
+   rbd:"REM uyku davranış bozukluğu",memory:"Unutkanlık (yeni veya son 6 ayda artış)",
+   vision:"Görme sorunu",hearing:"İşitme sorunu"})[id]||name;
+  if(!status){entries[id]=fieldLine(label,note);continue}
+  const answer=signs[status]||status;
+  entries[id]=withDetail(label+" "+answer,note);
+ }
+ const bmi=calculateBMI(val("height"),val("weight"));
+ if(bmi)entries.bmi="BKİ "+bmi.replace(".",",")+" kg/m²";
+ if(val("homePulse"))entries.pulse="Nabız "+val("homePulse")+"/dk";
+ const row=(...ids)=>joinValues(ids.map(id=>entries[id]));
+ const observations=row("fear","dizziness","orthostasis","homeBP","pulse");
+ const first=entries.fall&&!val("ger_fall_status")
+  ?joinValues([sentence(entries.fall),observations]," ")
+  :joinValues([entries.fall,observations]);
+ return joinValues([
+  first, row("cane"),row("height","weight","bmi"),row("appetite","loss"),
+  row("chew","swallow"),row("urinary","fecal"),row("constipation"),
+  row("sleep","rbd"),row("memory","anhedonia"),row("vision","hearing"),
+  row("adl","iadl"),val("geriatricOther")
+ ],"\n");
+}
+function clinicalNote(detailed){
+ const blocks=[];
+ const block=(...lines)=>{
+  const text=joinValues(lines,"\n");
+  if(text)blocks.push(text);
+ };
+ const labelled=(label,id)=>fieldLine(label,val(id));
+ const demo=joinValues([val("age")&&val("age")+" yaş",val("sex")]);
+ const social=joinValues([labelled("Eğitim","education"),labelled("Meslek","occupation")],detailed?"\n":", ");
+ block(labelled("T.C. Kimlik No","tc"),labelled("Hasta","patientName"),demo,social,val("patientExtra"));
+ block(labelled("AKTİF ŞİKAYETLER","chiefComplaint"));
+ const habits=joinValues(["smoking","alcohol"].map((id,i)=>
+  fieldLine(i?"Alkol":"Sigara",withDetail(val(id),val(id+"Note")))),detailed?"\n":", ");
+ block(labelled("Hast","diseasesNarrative"),labelled("Ameliyatlar","surgeriesNarrative"),habits);
+ const meds=planItems(val("medicationsNarrative"));
+ block(fieldLine("Kİ",meds.join(detailed?"\n":", ")));
+ block(fieldLine("AŞILAR",vaccineLines(detailed)));
+ const screenings=screeningLines(detailed);
+ if(screenings)block("TARAMALAR:",screenings);
+ const dental=joinValues([val("teeth"),val("teethNote")]);
+ const caries=signs[val("dentalCaries")];
+ const bone=joinValues([val("osteoporosis"),labelled("Kırık öyküsü","fractureHistory"),
+  fieldLine("Dişler",dental),caries&&"Diş çürüğü "+caries,
+  labelled("Tedaviler","treatments"),val("osteoporosisOther")],"\n");
+ if(bone)block("Osteoporoz:"+(val("osteoporosis")?" ":"\n")+bone);
+ const gss=geriatricLines();
+ const followup=planItems(val("followupNarrative")),plan=planItems(val("planNarrative"));
+ if(!blocks.length&&!gss&&!val("labNarrative")&&!followup.length&&!plan.length)return EMPTY_NOTE;
+ block(visitHeading(),fieldLine("GSS",gss));
+ if(val("labNarrative"))block("TETKİKLER",val("labNarrative"));
+ if(followup.length)block("TAKİP:",...followup.map(line=>"-"+line));
+ if(plan.length)block("PLAN:",...plan.map((line,i)=>(i+1)+"- "+line));
+ return blocks.join("\n\n");
+}
+function generateSummaryNote(){return clinicalNote(false)}
+function generateNote(){return clinicalNote(true)}
+function selectedNote(){
+ return val("noteMode")==="summary"?generateSummaryNote():generateNote();
 }
 function renderNote(){
  updateBMI();
@@ -589,9 +599,9 @@ function setNoteMode(mode){
 }
 async function copySummaryNote(){
  setNoteMode("summary");
- const text=selectedNote();
- if(text.startsWith("Henüz veri girilmedi")){notify(ui.pair("Önce formu doldurun.","املأ النموذج أولًا."),true);return}
- const success=await FormOutput.copySummary(text);
+ const text=$("noteContent").textContent;
+ if(text===EMPTY_NOTE){notify(ui.pair("Önce formu doldurun.","املأ النموذج أولًا."),true);return}
+ const success=await FormOutput.copyPlainText(text);
  notify(success?ui.pair("Özet kontrol notu panoya kopyalandı.","نُسخ ملخص المتابعة إلى الحافظة."):
   ui.pair("Kopyalama başarısız. Özet notu seçip kopyalayabilirsiniz.","تعذّر النسخ. يمكنك تحديد الملخص ونسخه يدويًا."),!success);
 }
@@ -658,6 +668,7 @@ function initHomeBP(){
 function init(){
  buildStatusItems("screeningCards",SCREENINGS,"screen");
  buildStatusItems("vaccineCards",VACCINES,"vax");
+ $("cariesButtons").innerHTML=answerButtons("dentalCaries","Diş çürüğü",["Var","Yok"]);
  buildGeriatric();
  ui.init();
  initHomeBP();
