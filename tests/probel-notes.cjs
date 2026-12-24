@@ -1,0 +1,85 @@
+// Exercise the actual page handlers in jsdom. Only synthetic notes are used.
+const fs=require("node:fs"),assert=require("node:assert/strict");
+const {JSDOM,VirtualConsole}=require("jsdom");
+const read=path=>fs.readFileSync("tools/"+path,"utf8");
+async function test(){
+ const html=read("kontrol-takip.html").replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g,
+  (_,src)=>"<script>"+read(src.split("?")[0])+"</script>");
+ const errors=[],vc=new VirtualConsole();
+ vc.on("jsdomError",e=>errors.push(e.message));
+ let copied="";
+ const dom=new JSDOM(html,{url:"https://example.test/kontrol-takip.html#probelPanel",runScripts:"dangerously",virtualConsole:vc,beforeParse(w){
+  w.confirm=()=>true;w.isSecureContext=true;
+  w.HTMLElement.prototype.scrollIntoView=()=>{};
+  Object.defineProperty(w.navigator,"clipboard",{value:{writeText:async s=>{copied=s}}});
+ }});
+ const w=dom.window;
+ try{
+  await new Promise(resolve=>w.addEventListener("load",resolve,{once:true}));
+  const get=id=>w.document.getElementById(id),pr=id=>get("probel"+id);
+  const edit=(el,value)=>{el.value=value;el.dispatchEvent(new w.Event("input",{bubbles:true}))};
+  const run=value=>{edit(pr("Source"),value);pr("Run").click();return pr("Result").value};
+  const snapshot=()=>JSON.stringify(w.capture().fields);
+  assert(pr("Panel").open);
+  const original=snapshot(),initial=get("noteContent").textContent;
+  const a="01.03.2026 KONTROL:\nTanılar: HT\nKullandığı ilaçlar: A 2,5 mg\nGeriatrik sorgu: Düşme -\nLab: 09.02.2026 T-skoru -2,6\nPlan:\n1- Örnek A";
+  const b="KONTROL: 04/11/26\nHast: HT\nKİ: A 5 mg\nGSS: Düşme +\nTETKİKLER\n12/05/2024 Hb 12\nPLAN:\n1. Örnek B";
+  const output=run([a,a,b,b].join("\n"));
+  assert.equal((output.match(/KONTROL:/g)||[]).length,2);
+  assert.equal((output.match(/Hast: HT/g)||[]).length,1);
+  assert.match(output,/01\/03\/26 KONTROL:\nKİ: A 2,5 mg[\s\S]*Düşme -[\s\S]*-2,6[\s\S]*04\/11\/26 KONTROL:\nKİ: A 5 mg[\s\S]*Düşme \+/);
+  assert(output.includes("12/05/2024 Hb 12"));
+  assert.equal(pr("Visits").children.length,2);
+  assert(!pr("Diff").hidden);
+  assert([...pr("Versions").querySelectorAll("mark")].some(m=>m.textContent==="2,5"));
+  assert.equal(snapshot(),original);assert.equal(get("noteContent").textContent,initial);
+  assert.equal(w.sessionStorage.length,0);
+  pr("Visits").children[1].click();
+  assert.equal(pr("Result").value.slice(pr("Result").selectionStart,pr("Result").selectionEnd),"04/11/26 KONTROL:");
+  await pr("Copy").onclick();assert.equal(copied,output);
+  pr("Choose").click();
+  const options=()=>[...pr("Choices").querySelectorAll("input")];
+  const select=s=>options().find(i=>i.parentElement.textContent.includes(s)).click();
+  assert(!options().some(i=>i.checked));assert(pr("Apply").disabled);
+  select("HT");select("A 2,5 mg");select("A 5 mg");select("Örnek B");
+  assert.equal(options().filter(i=>i.checked).length,3);
+  pr("Apply").click();
+  assert.equal(get("medicationsNarrative").value,"A 5 mg");assert.equal(get("diseasesNarrative").value,"HT");
+  assert.match(get("followupNarrative").value,/Önceki plan \(04\/11\/26\).*Örnek B/);
+  for(const k of ["labNarrative","planNarrative","ger_fall_status","patientName","tc","age","sex","chiefComplaint"])assert.equal(get(k).value,"");
+  assert.equal(get("visitDate").value,JSON.parse(original).visitDate);
+  assert(!JSON.stringify(w.capture()).includes("T-skoru"));
+  get("medicationsNarrative").value="Manuel";
+  pr("Undo").click();assert.equal(get("medicationsNarrative").value,"Manuel");assert(!get("diseasesNarrative").value);
+  pr("Choose").click();assert(!options().some(i=>i.parentElement.textContent.includes("A 5 mg")));
+  select("HT");get("diseasesNarrative").value="Yeni bilgi";pr("Apply").click();
+  assert.equal(get("diseasesNarrative").value,"Yeni bilgi");
+  const separate=run("Hast: HT\nKİ: X 2 mg\n01.01.26 KONTROL:\nGSS: A\nHast: HT\nKİ: X 4 mg\n02.01.26 KONTROL:\nGSS: B");
+  assert.match(separate,/X 2 mg\s+01\/01\/26 KONTROL:[\s\S]*X 4 mg\s+02\/01\/26 KONTROL:/);
+  assert.match(pr("Versions").textContent,/01\/01\/26\nX 2 mg[\s\S]*02\/01\/26\nX 4 mg/);
+  const sameDate=run(a+"\n"+a.replace("2,5 mg","1.25 mg"));
+  assert.equal(pr("Visits").children.length,2);assert(sameDate.includes("1.25 mg"));
+  assert.match(pr("Warnings").textContent,/Aynı tarih/);
+  const legacy=run("Ad: TEST Kontrol Tarihi: 24.12.2026 Y/C: 82 yaş Tanı: HT İlaç: A 1x1 Aşı: 2024 GS: Düşme - Takip: Not");
+  assert.match(legacy,/24\/12\/26 KONTROL:[\s\S]*Hast: HT[\s\S]*Kİ: A 1x1[\s\S]*GSS: Düşme -/);
+  const free="Bilinmeyen: <b>aynen</b> | 0,5 mg\n02.06.2025 farklı not";
+  assert.equal(run(free),free);assert.equal(pr("Visits").children.length,0);
+  pr("Dates").click();assert(pr("Copy").disabled);pr("Run").click();
+  assert.equal(pr("Visits").children.length,1);pr("Dates").click();
+  assert.equal(run("Hasta: TEST A\nHast: HT\n---\nHasta: TEST B\nHast: DM"),"");
+  assert(pr("Copy").disabled&&pr("Choose").disabled);
+  get("patientName").value="TEST B";run("Hasta: TEST A\nAşılar: X");
+  pr("Choose").click();assert(pr("Review").hidden);
+  get("patientName").value="";
+  run("Aşılar: X");pr("Choose").click();edit(pr("Result"),"AŞILAR: Y");
+  assert(pr("Review").hidden);pr("Choose").click();select("Y");pr("Apply").click();
+  assert.equal(get("vaccinesOther").value,"Y");pr("Undo").click();
+  get("followupAr").click();assert(pr("Panel").querySelector(".ar-label"));
+  assert.equal(pr("Result").value,"AŞILAR: Y");
+  pr("Clear").click();assert(!pr("Source").value&&!pr("Result").value);
+  assert.equal(get("medicationsNarrative").value,"Manuel");
+  assert.deepEqual(errors,[]);
+  console.log("PASS Probel chronology, deduplication, variations, preservation, copy, review, transfer, undo, language and draft isolation");
+ }finally{w.close()}
+}
+test().catch(e=>{console.error(e);process.exitCode=1});

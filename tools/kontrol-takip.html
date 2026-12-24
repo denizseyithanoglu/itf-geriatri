@@ -5,10 +5,11 @@
 <title>Online Kontrol / Takip Formu | İTF Geriatri</title>
 <meta name="description" content="İTF Geriatri tek sayfalık kontrol ve takip muayene formu; klinik not, geçici taslak ve yazdırma.">
 <link rel="icon" type="image/webp" href="../assets/itf-geriatri-logo.webp">
-<link rel="stylesheet" href="kontrol-takip.css?v=20261223-ar1">
+<link rel="stylesheet" href="kontrol-takip.css?v=20261224-2">
 <script src="form-output.js?v=20261224-1"></script>
-<script defer src="kontrol-takip-ar.js?v=20261224-1"></script>
+<script defer src="kontrol-takip-ar.js?v=20261224-2"></script>
 <script defer src="kontrol-takip.js?v=20261224-1"></script>
+<script defer src="kontrol-probel.js?v=20261224-2"></script>
 </head>
 <body>
 <a class="skip no-print" href="#main">Forma geç</a>
@@ -31,6 +32,45 @@
 </aside>
 <main id="main" class="shell">
  <div class="notice no-print"><b>Geliştirme sürümü — veri güvenliği:</b> Bu form henüz kurumsal onaylı bir hasta kayıt sistemi değildir. Taslak yalnızca aynı tarayıcı sekmesinde geçici saklanır; veriler sunucuya gönderilmez. Kurumsal onay olmadan gerçek hastaların kimlik veya sağlık bilgilerini girmeyiniz.</div>
+ <details class="probel no-print" id="probelPanel">
+  <summary><span class="pr-label">Önceki Probel notlarını düzenle</span></summary>
+  <div class="pr-body">
+   <p class="pr-label pr-hint">Tek hastanın kimliksiz notlarını alt alta yapıştırın. Tarihsiz notları ayrı bir satırdaki --- ile ayırabilirsiniz. Metin bu sayfada işlenir ve geçici taslağa kaydedilmez.</p>
+   <div class="pr-columns">
+    <div>
+     <label for="probelSource" class="pr-label">Önceki notlar</label>
+     <textarea id="probelSource" rows="12" autocomplete="off" spellcheck="false" autocorrect="off" translate="no" placeholder="Notları buraya yapıştırın…"></textarea>
+     <div class="pr-actions">
+      <button type="button" id="probelRun" class="btn primary pr-label">Notları düzenle</button>
+      <button type="button" id="probelClear" class="btn danger pr-label">Bu alanı temizle</button>
+     </div>
+     <label class="pr-option"><input id="probelDates" type="checkbox" autocomplete="off"><span class="pr-label">Satır başındaki diğer tarihleri de kontrol say</span></label>
+    </div>
+    <div>
+     <label for="probelResult" class="pr-label">Düzenlenebilir önizleme</label>
+     <textarea id="probelResult" rows="12" autocomplete="off" spellcheck="false" autocorrect="off" translate="no" placeholder="Düzenledikten sonra metni burada kontrol edin…" disabled></textarea>
+     <div class="pr-actions">
+      <button type="button" id="probelCopy" class="btn pr-label" disabled>Metni kopyala</button>
+      <button type="button" id="probelChoose" class="btn primary pr-label" aria-expanded="false" aria-controls="probelReview" disabled>Forma aktarılacakları seç</button>
+     </div>
+     <p class="pr-label pr-hint">Tarihleri, dozları ve olumsuz ifadeleri kaynaktan doğrulayın. Yalnızca seçtiğiniz bilgiler boş form alanlarına aktarılır.</p>
+    </div>
+   </div>
+   <div id="probelSummary" class="pr-summary" hidden>
+    <strong id="probelStats"></strong>
+    <div id="probelVisits" class="pr-actions"></div>
+    <p id="probelWarnings"></p>
+    <details id="probelDiff" hidden><summary class="pr-label">Farklı kayıtları karşılaştır</summary><div id="probelVersions"></div></details>
+   </div>
+   <div id="probelReview" hidden>
+    <h3 class="pr-label">Boş alanlara aktar</h3>
+    <p class="pr-label pr-hint">Güncelliğini doğruladığınız her bölüm için bir kayıt seçin. Eski plan yalnızca önceki öneri olarak TAKİP alanına alınabilir.</p>
+    <div id="probelChoices"></div>
+    <div class="pr-actions"><button type="button" class="btn primary pr-label" id="probelApply" disabled>Seçilenleri aktar</button><button type="button" class="btn pr-label" id="probelCancel">Vazgeç</button></div>
+   </div>
+   <div class="pr-actions"><span id="probelStatus" role="status" aria-live="polite"></span><button type="button" class="btn pr-label" id="probelUndo" hidden>Son aktarımı geri al</button></div>
+  </div>
+ </details>
  <div class="form-paper" id="formPaper">
  <section class="form-section">
   <div class="section-head"><span class="section-num">01</span><h2>Hasta Bilgileri ve Kısa Özgeçmiş</h2><button type="button" class="btn danger section-reset no-print" data-reset-section aria-label="Hasta Bilgileri ve Kısa Özgeçmiş bölümünü sıfırla">Bölümü Sıfırla</button></div>

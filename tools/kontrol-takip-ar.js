@@ -3,6 +3,22 @@
 "use strict";
 window.FollowupArabic = (() => {
  const labels = {
+  "Önceki Probel notlarını düzenle":"تنظيم ملاحظات بروبل السابقة",
+  "Tek hastanın kimliksiz notlarını alt alta yapıştırın. Tarihsiz notları ayrı bir satırdaki --- ile ayırabilirsiniz. Metin bu sayfada işlenir ve geçici taslağa kaydedilmez.":"ألصق ملاحظات مريض واحد دون بيانات تعريفية. افصل الملاحظات غير المؤرخة بسطر فيه --- . تتم المعالجة في الصفحة ولا يُحفظ النص في المسودة.",
+  "Önceki notlar":"الملاحظات السابقة",
+  "Notları düzenle":"تنظيم الملاحظات",
+  "Bu alanı temizle":"مسح هذا القسم",
+  "Satır başındaki diğer tarihleri de kontrol say":"اعتبر أيضًا أي تاريخ في بداية السطر زيارة متابعة",
+  "Düzenlenebilir önizleme":"معاينة قابلة للتعديل",
+  "Metni kopyala":"نسخ النص",
+  "Forma aktarılacakları seç":"اختيار ما سيُنقل إلى النموذج",
+  "Tarihleri, dozları ve olumsuz ifadeleri kaynaktan doğrulayın. Yalnızca seçtiğiniz bilgiler boş form alanlarına aktarılır.":"تحقق من التواريخ والجرعات والنفي في الأصل. تُنقل المعلومات المحددة فقط إلى الحقول الفارغة.",
+  "Farklı kayıtları karşılaştır":"مقارنة السجلات المختلفة",
+  "Boş alanlara aktar":"نقل إلى الحقول الفارغة",
+  "Güncelliğini doğruladığınız her bölüm için bir kayıt seçin. Eski plan yalnızca önceki öneri olarak TAKİP alanına alınabilir.":"اختر سجلاً واحدًا لكل قسم بعد التأكد من أنه ما زال صحيحًا. تُنقل الخطة السابقة إلى خانة المتابعة فقط كتوصيات سابقة.",
+  "Seçilenleri aktar":"نقل المحدد",
+  "Vazgeç":"إلغاء",
+  "Son aktarımı geri al":"التراجع عن آخر عملية نقل",
   "Forma geç":"انتقل إلى النموذج",
   "← İTF Geriatri Ana Sayfa":"الصفحة الرئيسية لطب الشيخوخة",
   "Online İlk Muayene Formu":"نموذج الزيارة الأولى الإلكتروني",
@@ -119,6 +135,8 @@ window.FollowupArabic = (() => {
   "Henüz kaydedilmedi":"لم تُحفظ المسودة بعد"
  };
  const hints = {
+  "Notları buraya yapıştırın…":"ألصق الملاحظات هنا…",
+  "Düzenledikten sonra metni burada kontrol edin…":"راجع النص هنا بعد تنظيمه…",
   "Tetkik önerisi, ilaç değişikliği, kontrol hatırlatması…":"فحوصات مقترحة، تغيير دواء، تذكير بالمتابعة…",
   "11 haneli":"11 رقمًا",
   "Örn. Lisans mezunu":"مثال، حاصل على البكالوريوس",
@@ -194,7 +212,7 @@ window.FollowupArabic = (() => {
   addLabel(document.querySelector(".notice"), "نسخة قيد التطوير. هذا النموذج غير معتمد مؤسسيًا لتسجيل بيانات المرضى. تُحفظ المسودة مؤقتًا في علامة التبويب هذه فقط ولا تُرسل البيانات إلى الخادم. لا تُدخل بيانات تعريفية أو صحية لمرضى حقيقيين دون موافقة المؤسسة.");
   // Only fixed interface labels, including the dynamically built question cards.
   const selectors = [
-   ".skip", ".topbar a", ".brand h1", ".brand p", "#scratchTitle", ".scratch-hint",
+   ".pr-label", ".skip", ".topbar a", ".brand h1", ".brand p", "#scratchTitle", ".scratch-hint",
    "#scratchTransfer", ".section-head h2", ".form-section h3", ".form-section .section-hint",
    ".field > span", ".form-section button", ".status-card strong", ".geriatric-item strong",
    ".anthro-fields label", ".function-scores label", ".note-heading h2", ".note-heading p",
