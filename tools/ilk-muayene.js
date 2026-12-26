@@ -773,9 +773,62 @@ function syncOsteoporosisRisk(){
   if(!riskOverrides[id]&&byId(id))byId(id).checked=value;
  }
 }
+// Manual rows own their dates and wording. Their checkmarks are derived, never saved as extra records.
+function catalogKey(value){
+ return value.toLocaleLowerCase("tr-TR").replace(/ı/g,"i").normalize("NFD")
+  .replace(/\p{M}/gu,"").replace(/[().\s/–-]+/g,"");
+}
+const catalogAliases={
+ "HT":["HTN","Arteriyel hipertansiyon","Esansiyel hipertansiyon","Hipertansiyon (HT)","Yüksek tansiyon"],
+ "AF":["Atriyal fibrilasyon","Atrial fibrilasyon"],
+ "MI":["Miyokard enfarktüsü","Kalp krizi"],
+ "T2DM":["Tip 2 DM","DM tip 2","Tip 2 diyabet","Tip 2 diabetes mellitus"],
+ "T1DM":["Tip 1 DM","DM tip 1","Tip 1 diyabet","Tip 1 diabetes mellitus"],
+ "Apendektomi":["Appendektomi","Apandisit ameliyatı"],
+ "Kolesistektomi":["Safra kesesi ameliyatı","Laparoskopik kolesistektomi"],
+ "Prostatektomi / TUR-P":["TURP","Prostatektomi"],
+ "Meme cerrahisi":["Mastektomi","Lumpektomi"],
+ "Katarakt ameliyatı":["Katarakt operasyonu","Katarakt"],
+ "Diz protezi":["Total diz protezi"],"Kalça protezi":["Total kalça protezi"]
+};
+function catalogTerms(label){
+ const [,name,detail]=label.match(/^(.+?)(?: \((.+)\))?$/);
+ return [label,name,detail,...(catalogAliases[name]||[])].filter(Boolean).map(catalogKey);
+}
+function syncManualChecks(){
+ for(const [type,catalogId] of [["diagnosis","historyCatalog"],["surgery","surgeryCatalog"]]){
+  const meta=ENTRY_META[type],list=byId(meta.container),catalog=byId(catalogId);
+  if(!list||!catalog)continue;
+  const keys=new Set();
+  for(const row of list.querySelectorAll(".dynamic-entry")){
+   const value=byId(meta.prefix+"_"+row.dataset.entryId+"_name")?.value||"";
+   if(row.dataset.surgerySource){
+    const original=byId(row.dataset.surgerySource);
+    if(original&&catalogTerms(original.closest("label").querySelector(".disease-name").textContent).includes(catalogKey(value)))continue;
+    if(original)original.checked=false;
+    delete row.dataset.surgerySource;
+   }
+   if(value.trim())keys.add(catalogKey(value));
+  }
+  for(const box of catalog.querySelectorAll('input[type="checkbox"]')){
+   if(box.checked&&!box.dataset.manualMatch)continue;
+   const label=box.closest("label");
+   const match=keys.size&&catalogTerms(label.querySelector(".disease-name").textContent).some(k=>keys.has(k));
+   if(match){
+    box.dataset.manualMatch="1";
+    box.checked=box.disabled=true;
+    label.title="Manuel kayıtta mevcut. Değiştirmek veya silmek için yukarıdaki satırı kullanın.";
+   }else if(box.dataset.manualMatch){
+    delete box.dataset.manualMatch;
+    box.checked=box.disabled=false;
+    label.removeAttribute("title");
+   }
+  }
+ }
+}
 function checkedDiseases(){
  const catalog=byId("historyCatalog");if(!catalog)return [];
- return Array.from(catalog.querySelectorAll(".disease-option input:checked")).map(el=>({
+ return Array.from(catalog.querySelectorAll(".disease-option input:checked:not([data-manual-match])")).map(el=>({
   id:el.id,
   name:el.closest(".disease-option")?.querySelector(".disease-name")?.textContent.trim()||"Hastalık"
  }));
@@ -951,6 +1004,7 @@ function migrateBeforeV5(values){
  return out;
 }
 function refreshEntryCounts(){
+ syncManualChecks();
  renderSelectedDiagnoses();
  for(const type of ["diagnosis","medication","surgery","preliminary"])updateEntryNumbers(type);
  updateCompactPrintLists();syncHistoryPicker();syncSurgeryPicker();
@@ -966,6 +1020,7 @@ function readData(){
  const result={};
  document.querySelectorAll("[data-field]").forEach(el=>{
   const key=el.id||((el.type==="radio")?el.name+"::"+el.value:"");
+  if(el.dataset.manualMatch)return;
   if(key)result[key]=el.type==="checkbox"||el.type==="radio"?el.checked:el.value;
  });
  return result;
@@ -1033,7 +1088,7 @@ function refreshTabs(){
  byId("prev").disabled=step===0;byId("next").disabled=step===3;
  const historyCount=byId("historyCount");
  if(historyCount){
-  const selected=checkedDiseases().length;
+  const selected=byId("historyCatalog").querySelectorAll("input:checked").length;
   historyCount.textContent=selected?"("+selected+" kayıtlı bulgu)":"";
  }
  byId("printSummaryBottom").textContent="Sekme Özeti Yazdır";
