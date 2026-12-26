@@ -609,6 +609,11 @@ function build(){
      f("kilo","Kilo (kg)","number","","kg")+
      '<div class="field field-calculated"><label for="bki">BKİ (kg/m²)</label><input id="bki" data-field type="text" readonly aria-label="Otomatik hesaplanan beden kitle indeksi" placeholder="—"></div>'+
     '</div>'+
+    '<div class="patient-row" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))">'+
+     '<div class="field"><label for="medeniDurum">Medeni Durum</label><select id="medeniDurum" data-field>'+
+      '<option value="">Seçiniz</option><option>Evli</option><option>Dul</option><option>Boşanmış</option><option>Bekâr</option></select></div>'+
+     f("evdeKimlerle","Evde Kimlerle Yaşıyor","text","","Örn. Yalnız, eşi ve kızıyla")+
+    '</div>'+
    '</div>')+
   block("Tanılar ve Hastalıklar",
    entrySection("diagnosis")+
@@ -1320,7 +1325,7 @@ function compactFirstPage(){
  const educationText=education&&["İlkokul","Ortaokul","Lise","Ön Lisans","Lisans","Yüksek Lisans","Doktora"].includes(education)?education+" mezunu":education;
  const demographics=[
   [compactRaw("yas"),sexValue().toLocaleLowerCase("tr-TR")].filter(Boolean).join(", "),
-  [compactPair("Doğum yeri",compactRaw("dogumyeri")),educationText,compactRaw("meslegi")].filter(Boolean).join(", ")
+  [compactPair("Doğum yeri",compactRaw("dogumyeri")),educationText,compactRaw("meslegi"),compactRaw("medeniDurum"),compactPair("Evde kimlerle yaşıyor",compactRaw("evdeKimlerle"))].filter(Boolean).join(", ")
  ].filter(Boolean).join(". ");
  const metrics=[["Boy","boy"," cm"],["Kilo","kilo"," kg"],["BKİ","bki",""]].map(([label,id,unit])=>{
   const v=compactRaw(id);return v?label+": "+v+unit:"";
@@ -1568,6 +1573,7 @@ function firstVisitKGDTransferPayload(){
  for(const [id,key] of [
   ["ad","clinical_0_0"],["tc","clinical_0_1"],
   ["telefon","clinical_0_5"],["boy","clinical_1_0"],["kilo","clinical_1_1"],
+  ["medeniDurum","clinical_0_7"],["evdeKimlerle","clinical_0_8"],
   ["meslegi","patientProfession"],["adres","patientAddress"]
  ])set(key,get(id));
  set("clinical_0_2",date(get("basvuru")));
