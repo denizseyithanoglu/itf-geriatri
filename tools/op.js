@@ -57,7 +57,7 @@ const fmt=v=>String(v).replace('.',','), fa=()=>num(val('fa')?'fa':'age'),validA
 function chart(k,i){
  let a=fa(),v=num(k),mode=val('bmd'),withB=mode==='Evet',ok=validAge(a)&&v>=0&&v<=100;
  let c=$(k+'Chart').getContext('2d'),ceiling=Math.max(i?12:40,ok?Math.ceil(v/4)*4:0),X=t=>76+16*(t-50),Y=t=>510-412*t/ceiling;
- c.fillStyle='#fff';c.fillRect(0,0,780,610);c.font='24px system-ui';c.fillStyle='#203d33';c.fillText(ok?(val('code')+'   '+a+' yaş    %'+fmt(v)):'10 yıllık olasılık (%)',76,40);
+ c.textAlign='left';c.fillStyle='#fff';c.fillRect(0,0,780,610);c.font='24px system-ui';c.fillStyle='#203d33';c.fillText(ok?(val('code')+'   '+a+' yaş    %'+fmt(v)):'10 yıllık olasılık (%)',76,40);
  c.textAlign='right';for(let j=0;j<=4;j++){let t=j*ceiling/4;c.fillText(fmt(t),65,Y(t)+8);c.fillStyle='#d4ddd8';c.fillRect(76,Y(t),640,2);c.fillStyle='#203d33'}
  c.textAlign='center';for(let j=50;j<=90;j+=5)c.fillText(j,X(j),543);c.fillText('Yaş (yıl)',396,589);
  let keys=withB?[1,3]:[0,2,3],labels=['LAT','IT','UAT','VHRT'];
