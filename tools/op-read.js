@@ -70,14 +70,39 @@ function labCandidate(row){
  return {row,index:match[1],values:[m[1].trim()+(unit?' '+unit:''),ref?ref[1]:'']};
 }
 function region(text,key){
- let s=cleanOCR(text).replace(/^l[li](?=[. -]|$)/,'l1');
+ let s=cleanOCR(text).replace(/^[|:\s]+/,'').replace(/^(?:(?:sol|sag|left|right|lt|rt)\.?\s+)+/,'').replace(/^[il1]\s*([1-4ilz])(?=\b|[.-])/,(_,n)=>'l'+({z:'2',i:'1',l:'1'}[n]||n));
  if(/^l1(?:\s*[.-]\s*l?|\s+l)4\b/.test(s)||/^lomber\s*(?:total|toplam)/.test(s))return 4;
  if(/^l\d(?:\s*[.-]\s*l?|\s+l)\d/.test(s))return -1;
  let m=s.match(/^l([1-4])\b/);if(m)return +m[1]-1;
- if(/^(?:femur boy(?:nu|un)|boyun|femoral neck|neck|femur neck)\b/.test(s))return 5;
- if(/^(?:(?:toplam|total) (?:kalca|hip|femur)|femur (?:toplam|total))\b/.test(s)||key==='fem'&&/^total\s/.test(s))return 6;
- if(/^(?:on kol|onkol|forearm|radius)\b/.test(s))return 7;
+ if(/^(?:femur boy(?:nu|un)|boyun|femoral neck|neck|femur neck|femur boyu|fem\. boyun)\b/.test(s))return 5;
+ if(/^(?:(?:toplam|total)\s*(?:kalca|hip|femur)|(?:femur|hip|kalca)\s*(?:toplam|total))\b/.test(s)||key==='fem'&&/^(?:total|toplam)\b/.test(s))return 6;
+ if(/^(?:on kol|onkol|forearm|radius|1\/3 rad|33% rad)\b/.test(s))return 7;
  return -1
+}
+function reportInfo(rows){
+ const items=[],seen=new Set();
+ function add(id,value,row){
+ const v=value.trim().replace(/^[\s:|=-]+|[\s|;]+$/g,'');
+ if(!v||v.length>85||sensitive(v)||seen.has(id+v))return;
+ seen.add(id+v);items.push({id,v,row})
+ }
+ for(let row of rows){
+ const raw=row.text.trim(),t=cleanOCR(raw);
+ for(let [k,v] of demographics(raw,true))add(k,v,row);
+ const date=t.match(/\b(?:scan date|exam date|test date|study date|performed on|examination date|acquisition date|date of scan|date of exam|measurement date|tarih(?:i)?|cekim tarihi|tetkik tarihi|inceleme tarihi|olcum tarihi|dxa tarihi|date)\s*[:=]?\s*(\d{1,4}[.\/-]\d{1,2}[.\/-]\d{1,4}|\d{1,2}\s+[a-z]+\s+\d{4}|[a-z]+\s+\d{1,2},?\s+\d{4})\b/);
+ if(date&&!/dogum|birth|dob\b/.test(t.slice(Math.max(0,date.index-15),date.index)))add('dxdate',date[1],row);
+ if(sensitive(raw))continue;
+ const inst=t.match(/(?:^|\s)(?:institution(?: name)?|hospital(?: name)?|site name|facility|center|merkez(?: adi)?|hastane(?: adi)?|cekim yeri|kurum(?: adi)?)\s*[:=]\s*/);
+ if(inst)add('center',raw.slice(inst.index+inst[0].length).split(/\s*\||\s{2,}|\s+(?:Age|Sex|Gender|Cihaz|Model|Device|Scan Date|Yaş|Cinsiyet)\s*:/i)[0],row);
+ else if(/(?:hastanesi|hastanes[i1]|tip fakultesi|universitesi|university hospital|medical center|goruntuleme merkezi)\s*$/.test(t))add('center',raw,row);
+ const device=t.match(/\b(?:cihaz(?: adi| modeli)?|device|scanner|model|manufacturer|system|densitometer|scanner model)\s*[:=]\s*/);
+ const brand=t.match(/\b(?:hologic|ge lunar|lunar|stratos(?: dr)?|horizon|discovery|prodigy|norland|medix|dms|idxa|explorer|qdr)\b/);
+ if(device||brand){
+ let value=raw.slice(device?device.index+device[0].length:brand.index).split(/\||\b(?:Serial|S\/N|SN|Seri|ID|Operator|Sex|Age|Yaş|Tarih|Merkez|Cinsiyet|Scan Date|Software)\b/i)[0];
+ if(value.length<60)add('device',value,row)
+ }
+ }
+ return items
 }
 function candidateNumber(raw,isBmd){
  let first=raw.replace(/[−–—]/g,'-').replace(/^\s*([+-])\s*/,'$1').split(/[()%]/)[0].trim();
@@ -111,6 +136,8 @@ function proposals(rows,key){
  }
  // A faint leading minus is easily lost in a small scan.
  if(row.end-row.y<14)for(let col of [0,1])if(!/^[+-]/.test(values[col]))values[col]='';
+ if(!headers.length&&!values.some(Boolean)&&!/\d[.,]\d/.test(row.text))continue;
+ if(!headers.length&&!values.some(Boolean)&&/^(?:sol|sag|left|right)\s+femur\s+boyun/i.test(cleanOCR(row.text)))continue;
  out.push({row,index,values})
  }
  return out
@@ -137,8 +164,8 @@ cancel.onclick=()=>reader.close();
 reader.onclose=()=>{reading=null;bodyOCR.replaceChildren();info.textContent=''};
 function showCandidates(state,rows){
  const {key,source}=state,isLab=key==='blood',options=isLab?labs:areas;
- const headings=isLab?['Sonuç ve birim','Referans aralığı']:['T-skoru','Z-skoru','KMY (g/cm²)'];
- const boxes=[],raw=proposals(rows,key);
+ const headings=isLab?['Sonuç ve birim','Referans aralığı']:['T-skoru','BMD (g/cm²)'];
+ const boxes=[],raw=proposals(rows,key),meta=isLab?[]:reportInfo(rows);
  const intro=el('p',bodyOCR,'Görüntüdeki satırı öneriyle karşılaştırın. Eksi işaretlerini, virgülleri, birimleri ve doğru satırı kontrol edin. Yalnızca doğruladığınız hücreleri işaretleyin. Boş önerileri elle tamamlayabilirsiniz.');
  const original=el('details',bodyOCR);el('summary',original,'Tam görüntüyü ve okunan metni göster');
  let full=el('img',original);full.src=source.toDataURL();full.alt='Kaynak görüntü';full.style.width='100%';
@@ -147,7 +174,18 @@ function showCandidates(state,rows){
  function refresh(){
  let checked=boxes.filter(b=>b.box.checked);
  approve.disabled=!checked.length;approve.textContent=checked.length?'Seçilen '+checked.length+' hücreyi aktar':'Seçtiklerimi tabloya aktar';
- info.textContent=raw.length?raw.length+' satır eşleşti. Henüz aktarım yapılmadı.':'Otomatik eşleşme bulunamadı. Tam görüntüyü açıp bir satır ekleyin veya tabloyu daha yakından yükleyin.'
+ info.textContent=raw.length+' satır'+(isLab?'':' ve '+meta.length+' rapor bilgisi')+' eşleşti. Yalnızca işaretlediğiniz alanlar aktarılacak.'
+ }
+ if(meta.length){
+ let area=el('section',bodyOCR);bodyOCR.insertBefore(area,cards);el('h3',area,'DXA rapor bilgileri');
+ el('p',area,'Rapor yaşı çekim tarihine ait olabilir. Güncel yaş ile aynıysa seçin.');
+ for(let {id,v,row} of meta){
+ let cell=el('div',area,'','review'),l=el('label',cell),box=el('input',l);box.type='checkbox';el('span',l,' '+names[id]);
+ let input=el(id==='sex'?'select':'input',cell);if(id==='sex')for(let x of ['Kadın','Erkek'])el('option',input,x);
+ input.value=v;input.autocomplete='off';input.setAttribute('aria-label','Rapordan '+names[id]);
+ let before=val(id);el('small',cell,(before?'Mevcut değer: '+before+' / ':'')+'Kaynak: '+(sensitive(row.text)?v:row.text));
+ boxes.push({id,input,box,before,meta:true});box.onchange=refresh;input.oninput=()=>{box.checked=false;refresh()}
+ }
  }
  function add({row,index,values}){
  let card=el('article',cards),head=el('div',card,'','row'),menu=el('select',head);menu.setAttribute('aria-label','Hedef satır');options.forEach((s,i)=>el('option',menu,s).value=i);menu.value=index;
@@ -164,8 +202,8 @@ function showCandidates(state,rows){
  const grid=el('div',card,'','grid');
  const fields=headings.map((label,j)=>{
  const cell=el('div',grid),l=el('label',cell),box=el('input',l);box.type='checkbox';el('span',l,' '+label);
- const input=el('input',cell);input.value=values[j]||'';input.placeholder='Elle girin';input.autocomplete='off';input.setAttribute('aria-label',label);
- const note=el('small',cell),item={input,box,note,j};boxes.push(item);
+ const input=el('input',cell);let column=(!isLab&&j===1)?2:j;input.value=values[column]||'';input.placeholder='Elle girin';input.autocomplete='off';input.setAttribute('aria-label',label);
+ const note=el('small',cell),item={input,box,note,j:column};boxes.push(item);
  box.onchange=refresh;input.oninput=()=>{box.checked=false;refresh()};return item
  });
  function target(){for(let b of fields){
@@ -174,7 +212,9 @@ function showCandidates(state,rows){
  }refresh()}
  menu.onchange=target;target()
  }
- raw.forEach(add);let extra=el('button',bodyOCR,'Satır ekle');extra.onclick=()=>{add({index:0,values:[]});cards.lastChild.scrollIntoView({block:'center'})};refresh();
+ if(isLab)raw.forEach(add);
+ else areas.forEach((name,index)=>{const matches=raw.filter(r=>r.index===index);if(matches.length)matches.forEach(add);else add({index,values:[]})});
+ let extra=el('button',bodyOCR,'Satır ekle');extra.onclick=()=>{add({index:0,values:[]});cards.lastChild.scrollIntoView({block:'center'})};refresh();
  approve.onclick=()=>{
  if(state!==reading||pics[key]!==source)return;
  const edits=boxes.filter(b=>b.box.checked).map(b=>({...b,after:b.input.value.trim()}));
@@ -182,7 +222,7 @@ function showCandidates(state,rows){
  if(new Set(edits.map(e=>e.id)).size!==edits.length){info.textContent='Aynı hücreye birden fazla sonuç seçildi. Her hücre için tek değer seçin.';return}
  for(let e of edits){
  if(val(e.id)!==e.before){info.textContent='Form değişti. Görüntüyü tekrar okuyun.';return}
- const valid=isLab?/\d/.test(e.after)&&e.after.length<65&&!sensitive(e.after):e.j===2?/^\d[.,]\d{1,5}$/.test(e.after):/^[+−-]?\d{1,2}([.,]\d{1,3})?$/.test(e.after);
+ const valid=e.meta?e.after.length>0&&e.after.length<=85&&!sensitive(e.after)&&(e.id!=='age'||(/^\d{1,3}$/.test(e.after)&&+e.after>0&&+e.after<=120)):isLab?/\d/.test(e.after)&&e.after.length<65&&!sensitive(e.after):e.j===2?/^\d[.,]\d{1,5}$/.test(e.after):/^[+−-]?\d{1,2}([.,]\d{1,3})?$/.test(e.after);
  if(!valid){info.textContent='Seçilen değeri kontrol edin: '+names[e.id];e.input.focus();return}
  }
  const n=edits.filter(e=>e.before&&e.before!==e.after).length;

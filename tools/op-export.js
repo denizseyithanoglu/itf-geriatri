@@ -27,15 +27,39 @@ async function deck(review=false){
  let bp=all(body,'bodyPr')[0];if(bp){bp.replaceChildren(make('normAutofit'));bp.setAttribute('anchor','t')}
  for(let t of text.split('\n')){
  let p=make('p'),pr=make('pPr'),r=make('r'),rp=make('rPr'),v=make('t');
- pr.setAttribute('marL',0);pr.setAttribute('indent',0);pr.append(make('buNone'));rp.setAttribute('sz',size*100);rp.setAttribute('lang','tr-TR');v.textContent=t;r.append(rp,v);p.append(pr,r);body.append(p)}
+ let bullet=t.startsWith('• ');
+ pr.setAttribute('marL',bullet?235000:0);pr.setAttribute('indent',bullet?-210000:0);
+ if(bullet){let bu=make('buChar');bu.setAttribute('char','•');pr.append(bu);t=t.slice(2)}
+ else{pr.append(make('buNone'));if((i===3||i===4)&&t)rp.setAttribute('b','1')}
+ rp.setAttribute('sz',size*100);rp.setAttribute('lang','tr-TR');v.textContent=t;r.append(rp,v);p.append(pr,r);body.append(p)}
  }
  function table(i,prefix){
  let index=0;for(let t of all(slides[i],'tbl'))for(let row of all(t,'tr').slice(1)){
  all(row,'tc').slice(1).forEach((cell,j)=>{let k=prefix+index+'_'+j;all(cell,'t')[0].textContent=val(k)});index++}}
  write(1,2,line('day'),16);write(2,0,lines('code sex age height weight bmi'),25);
- write(3,0,lines('hx ops'),16);write(3,1,lines('med stop'),16);write(4,1,lines('chief story'),20);
+ function bullets(keys){
+ return keys.split(' ').map(k=>{
+ const items=field(k).split(k==='hx'?/\n|;|,(?!\d)(?![^()]*\))/:/\n|;/).map(t=>t.trim().replace(/^(?:[-•*▪]|\d+[.)])\s+/,'')).filter(Boolean);
+ return names[k]+'\n'+items.map(t=>'• '+t).join('\n')
+ }).join('\n')
+ }
+ write(3,0,bullets('hx ops'),16);write(3,1,bullets('med stop'),16);write(4,1,bullets('chief story'),19);
  write(5,1,['dxdate','center','device','side'].map(line).join('     '),16);table(5,'d');
+ const dxa=all(slides[5],'tbl')[0];
+ all(dxa,'gridCol')[2].remove();
+ all(dxa,'gridCol').forEach((col,i)=>col.setAttribute('w',[320,170,230][i]*9525));
+ all(dxa,'tr').forEach((row,i)=>{
+ const cells=all(row,'tc');cells[2].remove();
+ if(!i){all(cells[3],'t')[0].textContent='BMD (g/cm²)';return}
+ all(cells[0],'t')[0].textContent=areas[i-1];
+ for(let j of [1,3]){let t=all(cells[j],'t')[0];if(!t.textContent.trim())t.textContent='Yok'}
+ });
+
  ['fx','site','trauma','exclude'].forEach((k,j)=>write(5,j+2,line(k),16));
+ const foot=sh(5)[1].cloneNode(true);
+ all(foot,'cNvPr')[0].setAttribute('id','151');all(foot,'cNvPr')[0].setAttribute('name','DXA açıklaması');
+ sh(5)[0].parentNode.append(foot);place(foot,90,665,1090,38);
+ write(5,sh(5).length-1,'DXA tablosunda “Yok”, ilgili ölçüm değerinin girilmediğini belirtir.',12);
  write(6,5,val('dxnote')||line('dxdate')+'     '+line('center'),15);write(12,5,line('rdate')+'     '+line('rcenter'),16);
  function image(c){return bytes(c.toDataURL('image/png').split(',')[1])}
  function place(n,x,y,w,h){

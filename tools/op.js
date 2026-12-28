@@ -15,14 +15,19 @@ function group(title,fields='',open=false){
 function grid(d,prefix,rows,headers){
  let tb=el('table',el('div',d,'','scroll')),head=el('tr',tb);
  for(let t of headers)el('th',head,t);
- rows.forEach((r,i)=>{let tr=el('tr',tb);el('td',tr,r);headers.slice(1).forEach((h,j)=>{let a=el('input',el('td',tr));a.id=prefix+i+'_'+j;names[a.id]=r+' '+h;a.setAttribute('aria-label',names[a.id])})})
+ rows.forEach((r,i)=>{let tr=el('tr',tb);el('td',tr,r);headers.slice(1).forEach((h,j)=>{let a=el('input',el('td',tr));a.id=prefix+i+'_'+(prefix==='d'&&j===1?2:j);names[a.id]=r+' '+h;a.setAttribute('aria-label',names[a.id])})})
 }
-const areas=['L1','L2','L3','L4','L1–L4','Femur boynu','Total kalça','Ön kol'],labs=['Üre / BUN','Kreatinin','eGFR (CKD-EPI)','Albümin','Kalsiyum','Düzeltilmiş Ca','Fosfor','Magnezyum','25-OH D vitamini','PTH','ALP','B-ALP','β-CTX','24 sa. idrar Ca','24 sa. idrar kreatinin','Spot idrar Ca','Spot idrar kreatinin','Hemogram','Sedimantasyon','CRP','TFT','AKŞ','HbA1c','KCFT'];
+const areas=['L1','L2','L3','L4','L1–L4 total','Femur boynu','Femur total (total kalça)','Ön kol'],labs=['Üre / BUN','Kreatinin','eGFR (CKD-EPI)','Albümin','Kalsiyum','Düzeltilmiş Ca','Fosfor','Magnezyum','25-OH D vitamini','PTH','ALP','B-ALP','β-CTX','24 sa. idrar Ca','24 sa. idrar kreatinin','Spot idrar Ca','Spot idrar kreatinin','Hemogram','Sedimantasyon','CRP','TFT','AKŞ','HbA1c','KCFT'];
 group('01–02   Konsey ve olgu bilgileri','day:Konsey tarihi|code:Anonim olgu kodu|age:Yaş|sex:Cinsiyet:Kadın:Erkek|height:Boy (cm)|weight:Kilo (kg)|bmi:VKİ (kg/m²)',true);
 $('code').maxLength=16;
 group('03–04   Özgeçmiş, ilaçlar ve hikâye','*hx:Kronik hastalıklar, süreleri ve takip birimi|*ops:Ameliyatlar ve tarihleri|*med:İlaçlar, doz ve sıklık|*stop:Bırakılan ilaçlar ve nedenleri|*chief:Aktif şikâyetler|*story:Anamnez');
 let bone=group('05   DXA ölçümleri ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Frajilite kırığı öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe|*dxnote:DXA raporu ile ilgili not');
-grid(bone,'d',areas,['Bölge','T-skoru','Z-skoru','KMY (g/cm²)']);
+bone.open=true;
+grid(bone,'d',areas,['Bölge','T-skoru','BMD (g/cm²)']);
+el('small',bone,'Sunumda boş ölçümler “Yok” olarak görünür. Bu ifade ölçüm bilgisinin girilmediği anlamına gelir.');
+// Keep legacy Z scores when re-saving earlier case files without displaying them.
+areas.forEach((r,i)=>{let a=el('input',bone);a.type='hidden';a.id='d'+i+'_1';names[a.id]=r+' Z-skoru'});
+
 function images(title,keys,target=null){
  let d=target||group(title);
  el('p',d,'Sonuçları yazabilir, görüntü ekleyebilir veya ikisini birlikte kullanabilirsiniz. Fotoğraflar sunuma doğrudan eklenir.'+(keys.dl?'':' Değerleri tabloya aktarmadan önce görüntüyle karşılaştırıp onaylayın.'));
@@ -37,6 +42,7 @@ function images(title,keys,target=null){
  el('small',d,'Kimlik bilgilerini önceden silin. Görüntüler sunum için en çok 2000 piksele ölçeklenir.')
 }
 images('06   DXA görüntüleri',{lum:'Lomber omurga',fem:'Proksimal femur',dxall:'Birleşik DXA raporu'});
+list.at(-1).open=true;
 let risk=group('07   FRAX ve NOGG 2024','model:FRAX ülke modeli|fdate:FRAX tarihi|fa:FRAX yaşı (farklıysa)|bmd:Femur boynu KMY dahil mi?:Evet:Hayır|gc:FRAX glukokortikoid:Evet:Hayır|mof:Majör osteoporotik kırık (%)|hip:Kalça kırığı (%)',true);
 el('p',risk,'FRAX ile hesaplanan 10 yıllık olasılıkları girin. Birleşik Krallık eşikleri yalnızca karşılaştırma içindir. Grafikler tedavi önerisi vermez.');
 let graphs=el('div',risk,'','grid');
@@ -123,7 +129,7 @@ function update(){
  let h=num('height'),w=num('weight');$('bmi').placeholder=h>0&&w>0?fmt((w/(h/100)**2).toFixed(1)):'';
  let a=chart('mof',0),b=chart('hip',1);
  put('overall',!val('bmd')?'FRAX hesabında KMY kullanımı belirsiz. Genel sınıf verilmedi.':val('bmd')==='Hayır'?'KMY’siz değerlendirme. NOGG üzerinden doğrulayın.':a<0||b<0?'Genel risk sınıfı bekleniyor':'KMY ile genel grafik sınıfı — '+['Düşük','Orta','Yüksek','Çok yüksek'][Math.max(a,b)]);
- put('count',Object.keys(names).filter(k=>val(k)).length+' alan dolu')
+ put('count',Object.keys(names).filter(k=>$(k).type!=='hidden'&&val(k)).length+' alan dolu')
 }
 function changed(){update();$('verified').checked=false;put('status','')}
 artReady.then(update).catch(()=>put('status','NOGG görselleri yüklenemedi.'));form.oninput=changed;form.onsubmit=e=>e.preventDefault();update();
@@ -133,27 +139,65 @@ const fold=s=>s.toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').repl
 const aliases={age:'yaş|yaşı',sex:'cinsiyet|cinsiyeti',weight:'kilo|kilosu|ağırlık|vücut ağırlığı',height:'boy|boyu',bmi:'vkİ|bmi|vücut kitle indeksi',hx:'hast|hastalıklar|kronik hastalıklar|özgeçmiş|tanılar|ek hastalıklar',med:'ilaç|ilaçlar|ilaçları|kullandığı ilaçlar|tedavi|kullandığı ilaçları',ops:'ameliyat|operasyon|operasyonlar|ameliyatlar|op öyküsü',story:'anamnez|hikaye|öykü|hikayesi|kısa anamnez|kontrol',chief:'şikayet|şikayetler|aktif şikayetler|yakınma|başvuru nedeni',smoke:'sigara',alcohol:'alkol',fall:'düşme|düşme öyküsü|son 1 yılda düşme',frail:'frail|kırılganlık',app:'iştah azalması',loss:'kilo kaybı',mna:'mna-sf|mna sf|mnasf',adl:'gya|adl|bgya',iadl:'egya|iadl|i-adl',cog:'mmse|mini-cog|minicog',urine:'üriner inkontinans|idrar kaçırma',fecal:'fekal inkontinans',constip:'kabızlık',memory:'unutkanlık',sleep:'uyku sorunu|uyku bozukluğu',fx:'frajilite kırığı|kırık öyküsü',site:'kırık bölgesi',family:'ebeveynde kalça kırığı',steroid:'steroid|glukokortikoid|kortikosteroid',mof:'frax majör|majör kırık riski|majör osteoporotik kırık riski|majör|mof|major kırık',hip:'frax kalça|kalça kırık riski|kalça kırığı riski|kalça|hip',report:'radyoloji|radyoloji raporu',dxdate:'dxa tarihi',ldate:'tetkik tarihi|laboratuvar tarihi',t0_0:'mevcut osteoporoz tedavisi|mevcut op tedavisi',t2_0:'geçmiş op tedavisi|önceki osteoporoz tedavisi',question:'konsey sorusu|danışılma nedeni'};
 const labAlias=['üre|bun','kreatinin|kre|cr','egfr|gfr|ckd-epi','albümin|alb','kalsiyum|ca','düzeltilmiş ca|düzeltilmiş kalsiyum|düz ca','fosfor|p','magnezyum|mg','25-oh d|25-oh d vitamini|25 hidroksi vitamin d|vit d|d vitamini|25(oh)d','pth','alp','b-alp|bone alp','beta-ctx|ctx|β-ctx','24 saat idrar ca','24 saat idrar kreatinin','spot idrar ca','spot idrar kreatinin','hemogram','sedim|sedimantasyon','crp','tft','akş','hba1c','kcft'];
 labAlias.forEach((a,i)=>aliases['l'+i+'_0']=a);
-['l1','l2','l3','l4','l1-4|l1-l4|l1–l4|lomber 1-4','femur boynu|femur boyun|femur neck','total kalça|femur toplam|total femur','ön kol|önkol'].forEach((a,i)=>aliases['d'+i+'_0']=a);
+['l1','l2','l3','l4','l1-4|l1-l4|l1–l4|lomber 1-4|l1-l4 total|l1–l4 total|l1-4 total','femur boynu|femur boyun|femur neck|femoral neck','total kalça|femur toplam|total femur|femur total|total hip|kalça total','ön kol|önkol'].forEach((a,i)=>aliases['d'+i+'_0']=a);
 const dict=new Map;for(let [k,a] of Object.entries(aliases))for(let key of a.split('|'))dict.set(fold(key),k);
 const escapeRx=s=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
 const pat=[...dict.keys()].sort((a,b)=>b.length-a.length).map(escapeRx).join('|');
 const matcher=new RegExp('(?:^|[\\s,;•])('+pat+')(?:\\s*\\((?:cm|kg|%)\\))?(?:\\s*t[- ]?skoru?)?(?:[ \\t]*[:=]|[ \\t]+(?=[%+−0-9-]))','g');
 const sensitive=s=>/(?:\d[ .-]?){10,}|@|\b(?:tc|t\.c\.|adres|tel|telefon|protokol|dosya no|hasta adi|ad soyad|adi soyadi|dogum tarihi|kimlik)\b/.test(fold(s));
 const headingsOnly=new Set(['hx','med','ops','story','chief','report','stop']);
+function demographics(text,fromReport=false){
+ const f=fold(text).replace(/\s+/g,' '), result=[];
+ const gender=w=>/^(?:kadin|bayan|k|f|female)$/.test(w)?'Kadın':'Erkek';
+ const label=/\b(?:cinsiyet(?:i)?|sex|gender)\s*[:=./-]?\s*(kadin|bayan|erkek|female|male|k|e|f|m)\b/g;
+ for(let m of f.matchAll(label))result.push(['sex',gender(m[1])]);
+ const age=/\b(?:yas(?:i)?|age)\s*(?:\(yil\))?\s*[:=./-]?\s*(\d{1,3})(?![0-9.,]\d)\b/g;
+ for(let m of f.matchAll(age))if(+m[1]>0&&+m[1]<121)result.push(['age',m[1]]);
+ const pair=/^(?:(?:hasta(?:miz)?|yas(?:i)?(?:\s*[\/-]\s*cinsiyet)?)\s*[:=]?\s*)?(\d{1,3})\s*(?:yas(?:inda|indaki)?|y\.?|yrs?|years?)?\s*[,;:/|–-]?\s*(kadin|bayan|erkek|female|male|k|e|f|m)\b/;
+ const rev=/^(?:(?:hasta|cinsiyet\s*[\/-]\s*yas)\s*[:=]?\s*)?(kadin|bayan|erkek|female|male|k|e|f|m)\s*[,;:/|–-]?\s*(\d{1,3})\s*(?:yas(?:inda)?|y\.?|yrs?)?(?:\b|$)/;
+ let m=f.match(pair),r=f.match(rev);
+ if(!fromReport&&!m&&!r&&!/\b(?:anne|baba|kardes|oglu|kizi|es[i]?)\b/.test(f)){
+ let inline=f.match(/(?:^|[\s:,])([1-9]\d|1[01]\d)\s*yas(?:inda|indaki)?\s*[,/-]?\s*(kadin|bayan|erkek|k|e)\b/);
+ if(inline)m=inline
+ }
+ if(!fromReport&&(m||r)){
+ const n=m?m[1]:r[2];if(+n>=18&&+n<=120&&!/^[kefm]\s*[:=]\s*\d|^\w+\s*[,/:]?\s*\d+[,.]\d/.test(f))result.push(['age',n],['sex',gender(m?m[2]:r[1])])
+ }
+ if(!fromReport&&!m&&!r){
+ let a=f.match(/^(?:hasta(?:miz)?[ ,:]*)?(\d{1,3})\s*yas(?:inda|indaki)?\b/);
+ if(a&&+a[1]>0&&+a[1]<=120)result.push(['age',a[1]]);
+ if(/^(kadin|erkek|bayan)(?: hasta)?$/.test(f))result.push(['sex',gender(f.split(' ')[0])]);
+ }
+ return result
+}
 function parseNote(raw){
  let found=new Map,last='',date='',ignored=0;
  function add(k,v,line){v=v.trim().replace(/[,;]$/,'').trim();if(!v||!names[k])return;
  if(['height','weight','bmi','age','mof','hip'].includes(k)){let m=v.match(/^%?\s*(\d+(?:[.,]\d+)?)\s*(?:%|kg|cm|yaş|yıl)?$/i);if(!m)return;v=m[1]}
- if(k==='sex'){let x=fold(v);v=['k','kadin','bayan'].includes(x)?'Kadın':['e','erkek'].includes(x)?'Erkek':'';if(!v)return}
+ if(k==='age'&&(!Number.isInteger(+v)||+v<1||+v>120))return;
+ if(k==='sex'){let x=fold(v);v=['k','kadin','bayan','f','female'].includes(x)?'Kadın':['e','erkek','m','male'].includes(x)?'Erkek':'';if(!v)return}
  if(/^d\d_0$/.test(k)){let m=v.replace(/−/g,'-').match(/^([+-]?\d+(?:[.,]\d+)?)(?:\s*\((\d+(?:[.,]\d+)?)\))?$/);if(!m)return;if(m[2])add(k.replace('_0','_2'),m[2],line);v=m[1]}
  if(/^l[0-9]/.test(k)&&!/[0-9]/.test(v))return;
  if(!found.has(k))found.set(k,new Map);let map=found.get(k);map.set(v,(date?date+' — ':'')+line)
  }
  for(let rawLine of raw.split(/\r?\n/)){
  let line=rawLine.trim().replace(/^[•*]\s*/,''),f=fold(line);if(!line){last='';continue}
- if(sensitive(line)){last='';ignored++;continue}
+ if(sensitive(line)){for(let [k,v] of demographics(line,true))add(k,v,names[k]+' '+v);last='';ignored++;continue}
  let dt=f.match(/^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/);if(dt){date=dt[0];last=''}
- let basic=f.match(/^(\d{1,3})\s*(?:yas(?:inda)?|y)\s*[,/ ]*\s*(kadin|erkek|k|e)\b/);if(basic){add('age',basic[1],line);add('sex',basic[2],line)}
+ const demo=demographics(line);let basic=demo.length>0;
+ for(let [k,v] of demo)add(k,v,line);
+ if(basic)last='';
+ const reg=line.match(/^(L[1-4](?:\s*[-–]\s*L?4(?:\s+total)?)?|femur\s+boy(?:nu|un)|femur\s+total|total\s+femur|total\s+kalça|ön\s*kol)\b\s*[:=]?\s*(.*)$/iu);
+ if(reg&&/(?:bmd|kmy)\b/.test(fold(reg[2]))){
+  const index=region(reg[1],'dxall'),tail=fold(reg[2]).replace(/[−–]/g,'-');
+  if(index>=0){
+   const score=tail.match(/(?:^|\bt[- ]?s(?:koru?|core)\s*[:=]?\s*)([+-]?\d+(?:[.,]\d+)?)(?![.,]\d)/);
+   const bmd=tail.match(/\b(?:bmd|kmy)\s*[:=]?\s*(\d[.,]\d+)/);
+   if(score)add('d'+index+'_0',score[1],line);
+   if(bmd)add('d'+index+'_2',bmd[1],line);
+   if(score||bmd){last='';continue}
+  }
+ }
  if(/^(?:ila[cç]lar|kullandigi ilaclar|ilaclari|tedavi)\s*[:=]/.test(f)){let sep=line.search(/[:=]/);last='med';add(last,line.slice(sep+1),line);continue}
  let hits=[...f.matchAll(matcher)].filter(m=>{
  let key=dict.get(m[1]);
