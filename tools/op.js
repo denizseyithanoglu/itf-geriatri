@@ -21,31 +21,37 @@ const areas=['L1','L2','L3','L4','L1–L4','Femur boynu','Total kalça','Ön kol
 group('01–02   Konsey ve olgu bilgileri','day:Konsey tarihi|code:Anonim olgu kodu|age:Yaş|sex:Cinsiyet:Kadın:Erkek|height:Boy (cm)|weight:Kilo (kg)|bmi:VKİ (kg/m²)',true);
 $('code').maxLength=16;
 group('03–04   Özgeçmiş, ilaçlar ve hikâye','*hx:Kronik hastalıklar, süreleri ve takip birimi|*ops:Ameliyatlar ve tarihleri|*med:İlaçlar, doz ve sıklık|*stop:Bırakılan ilaçlar ve nedenleri|*chief:Aktif şikâyetler|*story:Anamnez');
-let bone=group('05   DXA ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Frajilite kırığı öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe|*dxnote:DXA raporu ile ilgili not');
+let bone=group('05   DXA ölçümleri ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Frajilite kırığı öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe|*dxnote:DXA raporu ile ilgili not');
 grid(bone,'d',areas,['Bölge','T-skoru','Z-skoru','KMY (g/cm²)']);
-function images(title,keys){
- let d=group(title),g=d.lastChild;
+function images(title,keys,target=null){
+ let d=target||group(title);
+ el('p',d,'Sonuçları yazabilir, görüntü ekleyebilir veya ikisini birlikte kullanabilirsiniz. Fotoğraflar sunuma doğrudan eklenir. Görüntüden metin okunmaz.');
+ let g=el('div',d,'','grid');
  for(let [id,k] of Object.entries(keys)){
- let l=el('label',g,k),a=el('input',l),im=el('img',l,'','preview');a.type='file';a.accept='image/png,image/jpeg';a.id=id;
- a.onchange=async()=>{delete pics[id];im.removeAttribute('src');let file=a.files[0];if(!file)return;
- try{let b=await createImageBitmap(file);if(file!==a.files[0])return;let c=document.createElement('canvas'),m=Math.min(1,2000/Math.max(b.width,b.height));c.width=b.width*m;c.height=b.height*m;c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();im.src=c.toDataURL();pics[id]=c}
+ let box=el('div',g),l=el('label',box,k),a=el('input',l),im=el('img',l,'','preview');a.type='file';a.accept='image/png,image/jpeg';a.id=id;
+ const clear=el('button',box,'Görüntüyü kaldır');clear.type='button';clear.hidden=true;clear.id='clear_'+id;
+ clear.onclick=()=>{delete pics[id];a.value='';im.removeAttribute('src');clear.hidden=true;changed()};
+ a.onchange=async()=>{clear.hidden=true;delete pics[id];im.removeAttribute('src');let file=a.files[0];if(!file)return;
+ try{let b=await createImageBitmap(file);if(file!==a.files[0])return;let c=document.createElement('canvas'),m=Math.min(1,2000/Math.max(b.width,b.height));c.width=b.width*m;c.height=b.height*m;c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();im.src=c.toDataURL();pics[id]=c;clear.hidden=false;changed()}
  catch{a.value='';alert('Görüntü okunamadı. PNG veya JPEG seçin.')}}}
  el('small',d,'Kimlik bilgilerini önceden silin. Görüntüler sunum için en çok 2000 piksele ölçeklenir.')
 }
-images('06   DXA görüntüleri',{lum:'Lomber omurga',fem:'Proksimal femur'});
+images('06   DXA görüntüleri',{lum:'Lomber omurga',fem:'Proksimal femur',dxall:'Birleşik DXA raporu'});
 let risk=group('07   FRAX ve NOGG 2024','model:FRAX ülke modeli|fdate:FRAX tarihi|fa:FRAX yaşı (farklıysa)|bmd:Femur boynu KMY dahil mi?:Evet:Hayır|gc:FRAX glukokortikoid:Evet:Hayır|mof:Majör osteoporotik kırık (%)|hip:Kalça kırığı (%)',true);
 el('p',risk,'FRAX ile hesaplanan 10 yıllık olasılıkları girin. Birleşik Krallık eşikleri yalnızca karşılaştırma içindir. Grafikler tedavi önerisi vermez.');
 let graphs=el('div',risk,'','grid');
-for(let k of ['mof','hip']){let box=el('div',graphs);el('strong',box,names[k]);let c=el('canvas',box);c.id=k+'Chart';c.width=780;c.height=610;el('small',box).id=k+'Result'}
+for(let k of ['mof','hip']){let box=el('div',graphs);el('strong',box,names[k]);let c=el('canvas',box);c.id=k+'Chart';c.width=960;c.height=870;el('small',box).id=k+'Result'}
 el('output',risk).id='overall';
 let link=el('a',risk,'NOGG 2024, Bölüm 4, Tablo 5 ↗');link.href='https://www.nogg.org.uk/full-guideline/section-4-intervention-thresholds-and-strategy';link.target='_blank';link.rel='noreferrer';
-el('p',risk,'Çizgiler tablo noktalarını birleştirir. 50–69 yaşta tabloda yer almayan yaşlar için kesin sınıfı NOGG üzerinden kontrol edin. 70 yaşından itibaren eşikler sabittir.');
+el('p',risk,'Renkli grafikler NOGG Manual Data Entry (KMY dahil) referansıdır. KMY bilgisi eksikse renkler kesin sınıfı göstermez. 50–69 yaşta tabloda yer almayan yaşlar için kesin sınıfı NOGG üzerinden kontrol edin. 70 yaşından itibaren eşikler sabittir.');
 group('08   Kırık risk faktörleri','smoke:Sigara|alcohol:Alkol|fall:Son bir yılda düşme ve sayı|frail:FRAIL / kırılganlık|app:İştah azalması|loss:Kilo kaybı|mna:MNA-SF|family:Ebeveynde kalça kırığı');
 group('09   Sekonder osteoporoz','steroid:Glukokortikoid öyküsü (>3 ay), ilaç ve doz|duration:Başlangıç, süre ve doz azaltımı|infl:İnflamatuvar hastalık (RA, SLE)|dm:Tip 1 / tip 2 DM|meno:Erken menopoz (<45 yaş)|liver:Kronik karaciğer hastalığı|endo:Endokrin bozukluklar|mal:Malabsorpsiyon');
 group('10   Böbrek yetmezliği','vit:Aktif D vitamini ve doz|bind:Fosfat bağlayıcı ve türü');
-let lab=group('11   Laboratuvar','ldate:Tetkik tarihi|wait:Bekleyen tetkikler ve istem tarihi');
+let lab=group('11   Laboratuvar ve kan sonuçları','ldate:Tetkik tarihi|wait:Bekleyen tetkikler ve istem tarihi');
+images('',{blood:'Kan sonuçları (PNG veya JPEG)'},lab);
 grid(lab,'l',labs,['Tetkik','Sonuç ve birim','Referans aralığı']);
-images('12   Radyolojik görüntüler',{thor:'Torakal lateral grafi',lom:'Lomber lateral grafi',pa:'PA akciğer grafisi'});
+let radio=group('12   Dorsolomber grafi ve diğer görüntüler','*radnote:Dorsolomber grafi bulguları');
+images('',{dl:'Dorsolomber grafi',thor:'Torakal lateral grafi',lom:'Lomber lateral grafi',pa:'PA akciğer grafisi'},radio);
 group('13   Radyoloji ve vertebra kırıkları','rdate:Çekim tarihi|rcenter:Görüntüleme merkezi|*report:Radyoloji görüşü ve tarihi|vertebra:Vertebra kırığı ve sayısı|grade:Seviye ve derece|compare:Önceki tetkiklerle karşılaştırma|extra:Ek bulgular (PA grafi, BT, MR)');
 group('14   Ek geriatrik sendromlar','memory:Unutkanlık|cog:MMSE / Mini-Cog|urine:Üriner inkontinans|fecal:Fekal inkontinans|constip:Kabızlık|sleep:Uyku sorunu|adl:GYA|iadl:EGYA');
 let tx=group('15   Osteoporoz tedavileri','source:Bilgi kaynağı|unverified:Kullanımı doğrulanamayan ilaçlar');
@@ -54,15 +60,56 @@ group('16–17   Konsey sorusu ve karar','*question:Konseye yöneltilen soru|*li
 const num=k=>/^\d+(?:[.,]\d+)?$/.test(val(k))?Number(val(k).replace(',','.')):NaN;
 const thresholds=[[[3.4,7.3,8.8,11.7],[4.5,9.5,11.4,15.2],[6,12.2,14.6,19.4],[8.6,16.5,19.8,26.4],[11.1,20.3,24.4,32.5]],[[.23,.91,1.1,1.5],[.43,1.5,1.7,2.3],[.8,2.3,2.8,3.7],[1.4,3.5,4.2,5.6],[2.6,5.4,6.5,8.6]]];
 const fmt=v=>String(v).replace('.',','), fa=()=>num(val('fa')?'fa':'age'),validAge=a=>Number.isInteger(a)&&a>=50&&a<=90;
+// NOGG 2024 Manual Data Entry, measured BMD. Source pixel coordinates refer
+// to the two 445 x 379 charts supplied with the board's reference materials.
+const noggArt=noggBackgrounds.map(src=>{let a=new Image();a.src=src;return a});
+const artReady=Promise.all(noggArt.map(a=>a.decode()));
+function measuredPlot(c,i,a,v,ok){
+ const img=noggArt[i],max=i?12:40,step=i?2:5;
+ const limit=ok&&v>max?Math.ceil((v+step*.25)/step)*step:max;
+ const left=41,right=i?360:362,top=i?20:19,bottom=i?339:340;
+ const x=t=>left+(right-left)*(t-40)/50,y=t=>bottom-(bottom-top)*t/limit;
+ c.save();c.setTransform(2,0,0,2,30,65);c.fillStyle='#fff';c.fillRect(-15,-32,480,435);
+ if(limit===max)c.drawImage(img,0,0);
+ else{
+  // Keep the original plot below its maximum and extend the top band.
+  const edge=y(max),h=bottom-edge;
+  c.drawImage(img,left,top+1,right-left+1,bottom-top-1,left,edge,right-left+1,h);
+  const shade=c.getImageData(2*(left+10)+30,Math.round(2*edge+70),1,1).data;
+  c.fillStyle='rgb('+shade[0]+','+shade[1]+','+shade[2]+')';c.fillRect(left,top,right-left,edge-top+1);
+  if(i&&limit===16){
+   c.fillRect(43,edge+8,315,37);
+   c.drawImage(img,46,47,308,29,46,73,308,29);
+  }
+  c.strokeStyle='#181818';c.lineWidth=.9;c.strokeRect(left,top,right-left,bottom-top);
+  c.drawImage(img,35,bottom,410,379-bottom,35,bottom,410,379-bottom);
+  c.fillStyle='#121212';c.textAlign='right';c.font='16px Arial';
+  const interval=limit/step>10?Math.ceil(limit/8/step)*step:step;
+  for(let j=0;j<limit;j+=interval){if(j&&limit-j<interval*.65)continue;c.fillText(j,33,y(j)+5);c.fillRect(36,y(j),5,1)}
+  c.fillText(limit,33,top+5);
+  const it=y(i?5.4:20.3);c.drawImage(img,right+1,(i?194:176)-35,444-right,38,right+1,it-35,444-right,38)
+ }
+ c.textAlign='center';c.fillStyle='#1c2d35';c.font='bold 16px Arial';c.fillText('Yaş (yıl)',201,393);
+ if(ok){
+  const px=x(a),py=y(v);c.fillStyle='#073464';c.beginPath();c.arc(px,py,6,0,Math.PI*2);c.fill();c.lineWidth=2.2;c.strokeStyle='#fff';c.stroke();
+  c.fillStyle='#073464';c.font='bold 17px Arial';c.fillText([val('code'),a+' yaş','%'+fmt(v)].filter(Boolean).join('   ·   '),202,-5,355)
+ }
+ c.restore()
+}
 function chart(k,i){
  let a=fa(),v=num(k),mode=val('bmd'),withB=mode==='Evet',ok=validAge(a)&&v>=0&&v<=100;
  let c=$(k+'Chart').getContext('2d'),ceiling=Math.max(i?12:40,ok?Math.ceil(v/4)*4:0),X=t=>76+16*(t-50),Y=t=>510-412*t/ceiling;
+ let keys=withB||!mode?[1,3]:[0,2,3],labels=['LAT','IT','UAT','VHRT'];
+ if((!mode||withB)&&noggArt[i].naturalWidth)measuredPlot(c,i,a,v,ok);
+ else{
+ c.save();c.scale(960/780,870/610);
  c.textAlign='left';c.fillStyle='#fff';c.fillRect(0,0,780,610);c.font='24px system-ui';c.fillStyle='#203d33';c.fillText(ok?(val('code')+'   '+a+' yaş    %'+fmt(v)):'10 yıllık olasılık (%)',76,40);
  c.textAlign='right';for(let j=0;j<=4;j++){let t=j*ceiling/4;c.fillText(fmt(t),65,Y(t)+8);c.fillStyle='#d4ddd8';c.fillRect(76,Y(t),640,2);c.fillStyle='#203d33'}
  c.textAlign='center';for(let j=50;j<=90;j+=5)c.fillText(j,X(j),543);c.fillText('Yaş (yıl)',396,589);
- let keys=withB?[1,3]:[0,2,3],labels=['LAT','IT','UAT','VHRT'];
+
  if(!mode)keys=[1,3];if(!mode||withB||!i)for(let j of keys){c.strokeStyle=c.fillStyle=['#17735a','#aa450d','#aa450d','#782473'][j];c.beginPath();[50,55,60,65,70,90].forEach((t,n)=>c.lineTo(X(t),Y(thresholds[i][Math.min(n,4)][j])));c.lineWidth=4;c.stroke();c.fillText(labels[j],150+keys.indexOf(j)*210,81)}
  if(ok){c.beginPath();c.arc(X(a),Y(v),11,0,7);c.fillStyle='#082d4b';c.fill();c.strokeStyle='white';c.stroke()}
+ c.restore()}
  let row=thresholds[i][Math.min(4,(a-50)/5)],level=-1,msg='Veri eksik';
  if(ok&&mode&&row){let [l,it,u,h]=row;level=v>=h?3:withB?v>=it?2:0:v>u?2:v>=l?1:0;
  msg=keys.map(j=>labels[j]+' '+fmt(row[j])).join('   ')+'   '+['Düşük','Orta','Yüksek','Çok yüksek'][level];if(keys.some(j=>row[j]===v))msg+=' (eşikte)'}
@@ -79,7 +126,7 @@ function update(){
  put('count',Object.keys(names).filter(k=>val(k)).length+' alan dolu')
 }
 function changed(){update();$('verified').checked=false;put('status','')}
-form.oninput=changed;form.onsubmit=e=>e.preventDefault();update();
+artReady.then(update).catch(()=>put('status','NOGG görselleri yüklenemedi.'));form.oninput=changed;form.onsubmit=e=>e.preventDefault();update();
 $('expand').onclick=()=>{let open=list.some(d=>!d.open);list.forEach(d=>d.open=open);put('expand',open?'Tümünü kapat':'Tümünü aç')};
 $('reset').onclick=()=>{if(confirm('Bu olgunun tüm bilgileri ve görüntüleri silinsin mi?')){form.reset();$('raw').value='';$('verified').checked=false;location.reload()}};
 const fold=s=>s.toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();

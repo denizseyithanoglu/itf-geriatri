@@ -1,5 +1,5 @@
 'use strict';
-const slots=['lum','fem','thor','lom','pa'];
+const slots=['lum','fem','dxall','dl','thor','lom','pa','blood'];
 $('saveCase').onclick=()=>{
  if(!$('verified').checked||Object.keys(names).some(k=>sensitive(val(k))))return put('fileStatus','Kimlik bilgilerini kaldırın ve formun sonundaki kontrol kutusunu işaretleyin.');
  if(slots.some(k=>$(k).files.length&&!pics[k]))return put('fileStatus','Görüntüleri bekleyin.');
@@ -21,7 +21,7 @@ $('localFile').onchange=async e=>{
  let b=await createImageBitmap(new Blob([data],{type:'image/png'})),c=document.createElement('canvas');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);b.close();loaded[k]=c}
  if((val('raw')||Object.keys(names).some(k=>val(k))||Object.keys(pics).length)&&!confirm('Açık olgu ve yapıştırılan not silinsin mi?'))return;
  form.reset();$('erase').click();prior=[];$('undo').disabled=true;
- for(let k of slots){delete pics[k];let im=$(k).nextElementSibling;im.removeAttribute('src');if(loaded[k]){pics[k]=loaded[k];im.src=loaded[k].toDataURL()}}
+ for(let k of slots){delete pics[k];$('clear_'+k).hidden=!loaded[k];let im=$(k).nextElementSibling;im.removeAttribute('src');if(loaded[k]){pics[k]=loaded[k];im.src=loaded[k].toDataURL()}}
  for(let [k,v] of Object.entries(obj.fields))$(k).value=v;
  changed();put('fileStatus','Hasta dosyası açıldı. '+Object.keys(obj.fields).length+' alan, '+Object.keys(loaded).length+' görüntü. Önizle ile slaytları inceleyebilirsiniz.')
  }catch{put('fileStatus','Dosya açılamadı. Kimlik bilgilerini ve olgu dosyası biçimini kontrol edin.')}
@@ -35,7 +35,7 @@ function previewPage(){
  if(txt){let n=el(i?'p':'h3',page,txt);n.style.whiteSpace='pre-wrap';n.style.overflowWrap='anywhere'}
  }
  for(let table of all(sl,'tbl')){let t=el('table',el('div',page,'','scroll'));all(table,'tr').forEach((tr,i)=>{let row=el('tr',t);for(let td of all(tr,'tc'))el(i?'td':'th',row,all(td,'t').map(x=>x.textContent).join(''))})}
- let imgs=current===6?[pics.lum,pics.fem]:current===7?[$('mofChart'),$('hipChart')]:current===12?[pics.thor,pics.lom,pics.pa]:[];
+ let imgs=current===6?[pics.lum,pics.fem,pics.dxall]:current===7?[$('mofChart'),$('hipChart')]:current===11?[pics.blood]:current===12?[pics.dl,pics.thor,pics.lom,pics.pa]:[];
  let g=el('div',page,'','grid');for(let c of imgs.filter(Boolean)){let im=el('img',g);im.style.width='100%';im.src=c.toDataURL()}
  $('view').scrollTop=0
 }
