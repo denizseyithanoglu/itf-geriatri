@@ -6,6 +6,9 @@
 </style></head><body><header><div><a href="../index.html">‹ İTF Geriatri</a><a href="https://fraxplus.org/tr/calculation-tool/" target="_blank" rel="noreferrer">FRAX ↗</a><a href="https://www.nogg.org.uk/manual-data-entry" target="_blank" rel="noreferrer">NOGG ↗</a></div></header>
 <main><h1>Osteoporoz Konseyi Hasta Hazırlama</h1>
 <p>Yalnızca anonim olgu kodu kullanın. Metin ve görüntülerden ad, protokol, kimlik ve iletişim bilgilerini önceden kaldırın. Veriler bu sekmede işlenir. Yenileme veya kapatma sırasında silinir.</p>
+<article><div class="row"><strong>Hasta dosyası (cihazınızda)</strong><button id="openCase">Hasta dosyası aç</button><input type="file" id="localFile" accept=".json" style="display:none"><button id="saveCase">Hasta dosyasını kaydet</button></div>
+<small>JSON dosyası formu ve eklediğiniz görüntüleri içerir. Şifresizdir. Yalnızca güvenli bir cihazda saklayın. Ham anamnez metni kaydedilmez.</small><output id="fileStatus"></output></article>
+<dialog id="view" style="width:min(960px,96vw);border:1px solid #abc;border-radius:12px;color:#193830"><div class="row"><button id="back">‹ Önceki</button><strong id="number"></strong><button id="next">Sonraki ›</button><button id="closeView">Kapat</button></div><div id="page"></div><small>İçerik önizlemesi. PowerPoint’te yerleşim farklı olabilir.</small></dialog>
 <article><div class="row"><strong>Önceki muayene notundan aktar</strong><small>İsteğe bağlı</small></div>
 <textarea rows="4" id="raw" autocomplete="off" spellcheck="false" aria-label="Anonim anamnez" placeholder="Anonim anamnezi buraya yapıştırın. Örneğin&#10;Yaş: 74    Cinsiyet: Kadın&#10;Hast: HT, DM&#10;İlaçlar: …"></textarea>
 <p class="row"><button class="main" id="scan">Notu tara</button><button id="apply" disabled>Seçilenleri aktar</button><button id="undo" disabled>Geri al</button><button id="erase">Notu sil</button></p>
@@ -13,5 +16,5 @@
 <div class="row"><button id="expand">Tümünü aç</button><span id="count"></span></div>
 <form autocomplete="off" spellcheck="false" id="form"></form>
 <p><label><input id="verified" type="checkbox"> Metin ve görüntülerde kimlik bilgisi olmadığını ve aktarılan değerleri kontrol ettim.</label></p></main>
-<footer><div><button id="download" class="main">PowerPoint indir</button><button id="reset">Temizle</button><span id="status" role="status"></span></div></footer>
-<script src="op-model.js"></script><script src="op.js"></script><script src="op-export.js"></script></body></html>
+<footer><div><button id="preview">Önizle</button><button id="download" class="main">PowerPoint indir</button><button id="reset">Temizle</button><span id="status" role="status"></span></div></footer>
+<script src="op-model.js"></script><script src="op.js?v=2"></script><script src="op-export.js?v=2"></script><script src="op-local.js"></script></body></html>

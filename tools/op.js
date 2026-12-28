@@ -21,7 +21,7 @@ const areas=['L1','L2','L3','L4','L1–L4','Femur boynu','Total kalça','Ön kol
 group('01–02   Konsey ve olgu bilgileri','day:Konsey tarihi|code:Anonim olgu kodu|age:Yaş|sex:Cinsiyet:Kadın:Erkek|height:Boy (cm)|weight:Kilo (kg)|bmi:VKİ (kg/m²)',true);
 $('code').maxLength=16;
 group('03–04   Özgeçmiş, ilaçlar ve hikâye','*hx:Kronik hastalıklar, süreleri ve takip birimi|*ops:Ameliyatlar ve tarihleri|*med:İlaçlar, doz ve sıklık|*stop:Bırakılan ilaçlar ve nedenleri|*chief:Aktif şikâyetler|*story:Anamnez');
-let bone=group('05   DXA ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Frajilite kırığı öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe');
+let bone=group('05   DXA ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Frajilite kırığı öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe|*dxnote:DXA raporu ile ilgili not');
 grid(bone,'d',areas,['Bölge','T-skoru','Z-skoru','KMY (g/cm²)']);
 function images(title,keys){
  let d=group(title),g=d.lastChild;
@@ -41,11 +41,11 @@ el('output',risk).id='overall';
 let link=el('a',risk,'NOGG 2024, Bölüm 4, Tablo 5 ↗');link.href='https://www.nogg.org.uk/full-guideline/section-4-intervention-thresholds-and-strategy';link.target='_blank';link.rel='noreferrer';
 el('p',risk,'Çizgiler tablo noktalarını birleştirir. 50–69 yaşta tabloda yer almayan yaşlar için kesin sınıfı NOGG üzerinden kontrol edin. 70 yaşından itibaren eşikler sabittir.');
 group('08   Kırık risk faktörleri','smoke:Sigara|alcohol:Alkol|fall:Son bir yılda düşme ve sayı|frail:FRAIL / kırılganlık|app:İştah azalması|loss:Kilo kaybı|mna:MNA-SF|family:Ebeveynde kalça kırığı');
-group('09   Sekonder osteoporoz','steroid:Glukokortikoid (>3 ay), ilaç ve doz|duration:Başlangıç, süre ve doz azaltımı|infl:İnflamatuvar hastalık (RA, SLE)|dm:Tip 1 / tip 2 DM|meno:Erken menopoz (<45 yaş)|liver:Kronik karaciğer hastalığı|endo:Endokrin bozukluklar|mal:Malabsorpsiyon');
+group('09   Sekonder osteoporoz','steroid:Glukokortikoid öyküsü (>3 ay), ilaç ve doz|duration:Başlangıç, süre ve doz azaltımı|infl:İnflamatuvar hastalık (RA, SLE)|dm:Tip 1 / tip 2 DM|meno:Erken menopoz (<45 yaş)|liver:Kronik karaciğer hastalığı|endo:Endokrin bozukluklar|mal:Malabsorpsiyon');
 group('10   Böbrek yetmezliği','vit:Aktif D vitamini ve doz|bind:Fosfat bağlayıcı ve türü');
 let lab=group('11   Laboratuvar','ldate:Tetkik tarihi|wait:Bekleyen tetkikler ve istem tarihi');
 grid(lab,'l',labs,['Tetkik','Sonuç ve birim','Referans aralığı']);
-images('12   Radyolojik görüntüler',{thor:'Torakal lateral grafi',lom:'Lomber lateral grafi'});
+images('12   Radyolojik görüntüler',{thor:'Torakal lateral grafi',lom:'Lomber lateral grafi',pa:'PA akciğer grafisi'});
 group('13   Radyoloji ve vertebra kırıkları','rdate:Çekim tarihi|rcenter:Görüntüleme merkezi|*report:Radyoloji görüşü ve tarihi|vertebra:Vertebra kırığı ve sayısı|grade:Seviye ve derece|compare:Önceki tetkiklerle karşılaştırma|extra:Ek bulgular (PA grafi, BT, MR)');
 group('14   Ek geriatrik sendromlar','memory:Unutkanlık|cog:MMSE / Mini-Cog|urine:Üriner inkontinans|fecal:Fekal inkontinans|constip:Kabızlık|sleep:Uyku sorunu|adl:GYA|iadl:EGYA');
 let tx=group('15   Osteoporoz tedavileri','source:Bilgi kaynağı|unverified:Kullanımı doğrulanamayan ilaçlar');
@@ -61,21 +61,21 @@ function chart(k,i){
  c.textAlign='right';for(let j=0;j<=4;j++){let t=j*ceiling/4;c.fillText(fmt(t),65,Y(t)+8);c.fillStyle='#d4ddd8';c.fillRect(76,Y(t),640,2);c.fillStyle='#203d33'}
  c.textAlign='center';for(let j=50;j<=90;j+=5)c.fillText(j,X(j),543);c.fillText('Yaş (yıl)',396,589);
  let keys=withB?[1,3]:[0,2,3],labels=['LAT','IT','UAT','VHRT'];
- if(mode&&(withB||!i))for(let j of keys){c.strokeStyle=c.fillStyle=['#17735a','#aa450d','#aa450d','#782473'][j];c.beginPath();[50,55,60,65,70,90].forEach((t,n)=>c.lineTo(X(t),Y(thresholds[i][Math.min(n,4)][j])));c.lineWidth=4;c.stroke();c.fillText(labels[j],150+keys.indexOf(j)*210,81)}
+ if(!mode)keys=[1,3];if(!mode||withB||!i)for(let j of keys){c.strokeStyle=c.fillStyle=['#17735a','#aa450d','#aa450d','#782473'][j];c.beginPath();[50,55,60,65,70,90].forEach((t,n)=>c.lineTo(X(t),Y(thresholds[i][Math.min(n,4)][j])));c.lineWidth=4;c.stroke();c.fillText(labels[j],150+keys.indexOf(j)*210,81)}
  if(ok){c.beginPath();c.arc(X(a),Y(v),11,0,7);c.fillStyle='#082d4b';c.fill();c.strokeStyle='white';c.stroke()}
  let row=thresholds[i][Math.min(4,(a-50)/5)],level=-1,msg='Veri eksik';
  if(ok&&mode&&row){let [l,it,u,h]=row;level=v>=h?3:withB?v>=it?2:0:v>u?2:v>=l?1:0;
  msg=keys.map(j=>labels[j]+' '+fmt(row[j])).join('   ')+'   '+['Düşük','Orta','Yüksek','Çok yüksek'][level];if(keys.some(j=>row[j]===v))msg+=' (eşikte)'}
  else if(ok&&mode)msg='Ara yaş, NOGG’dan doğrulayın';
  else if(val(k)&&!ok)msg='Yaş 50–90 ve olasılık %0–100 olmalı';
- if(ok&&!mode)msg='KMY bilgisini seçin';
+ if(ok&&!mode)msg=row?'IT '+fmt(row[1])+'   VHRT '+fmt(row[3])+'   (KMY dahilse)':'KMY bilgisini seçin';
  if(ok&&mode==='Hayır'&&i===1){msg='KMY yok, yalnızca olasılık';level=-1}
  put(k+'Result',msg);return level
 }
 function update(){
  let h=num('height'),w=num('weight');$('bmi').placeholder=h>0&&w>0?fmt((w/(h/100)**2).toFixed(1)):'';
  let a=chart('mof',0),b=chart('hip',1);
- put('overall',val('bmd')==='Hayır'?'KMY’siz değerlendirme. NOGG üzerinden doğrulayın.':a<0||b<0?'Genel risk sınıfı bekleniyor':'KMY ile genel grafik sınıfı — '+['Düşük','Orta','Yüksek','Çok yüksek'][Math.max(a,b)]);
+ put('overall',!val('bmd')?'FRAX hesabında KMY kullanımı belirsiz. Genel sınıf verilmedi.':val('bmd')==='Hayır'?'KMY’siz değerlendirme. NOGG üzerinden doğrulayın.':a<0||b<0?'Genel risk sınıfı bekleniyor':'KMY ile genel grafik sınıfı — '+['Düşük','Orta','Yüksek','Çok yüksek'][Math.max(a,b)]);
  put('count',Object.keys(names).filter(k=>val(k)).length+' alan dolu')
 }
 function changed(){update();$('verified').checked=false;put('status','')}
