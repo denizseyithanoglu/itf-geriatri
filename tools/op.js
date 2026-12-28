@@ -21,6 +21,8 @@ const areas=['L1','L2','L3','L4','L1–L4 total','Femur boynu','Femur total (tot
 group('01–02   Konsey ve olgu bilgileri','day:Konsey tarihi|code:Anonim olgu kodu|age:Yaş|sex:Cinsiyet:Kadın:Erkek|height:Boy (cm)|weight:Kilo (kg)|bmi:VKİ (kg/m²)',true);
 $('code').maxLength=16;
 group('03–04   Özgeçmiş, ilaçlar ve hikâye','*hx:Kronik hastalıklar, süreleri ve takip birimi|*ops:Ameliyatlar ve tarihleri|*med:İlaçlar, doz ve sıklık|*stop:Bırakılan ilaçlar ve nedenleri|*chief:Aktif şikâyetler|*story:Anamnez');
+$('hx').rows=6;
+el('small',$('hx').parentElement,'Her tanıyı yeni satıra yazın. Altına ayrıntı eklemek için satıra > ve boşlukla başlayın. Tarihle başlayan takip satırları otomatik girintilenir. Önizlemede kontrol edin.');
 let bone=group('05   DXA ölçümleri ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Geçirilmiş kırık öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe|*dxnote:DXA raporu ile ilgili not');
 bone.open=true;
 grid(bone,'d',areas,['Bölge','T-skoru','BMD (g/cm²)']);
@@ -348,6 +350,10 @@ function parseNote(raw){
  const demo=demographics(line);let basic=demo.length>0;
  for(let [k,v] of demo)add(k,v,line);
  if(basic)last='';
+ if(last==='hx'&&/^(?:[>↳◦-]\s+|(?:19|20)\d{2}['’]|greft |pra |takip |tedavi |haftada )/.test(f)){
+  const map=found.get('hx');
+  if(map?.size){const [old,src]=[...map].at(-1);map.delete(old);map.set(old+'\n'+line,src+' / '+line);continue}
+ }
  if(clinical(line,f)){last=next;continue}
  const reg=line.match(/^(L[1-4](?:\s*[-–]\s*L?4(?:\s+total)?)?|femur\s+boy(?:nu|un)|femur\s+total|total\s+femur|total\s+kalça|ön\s*kol)\b\s*[:=]?\s*(.*)$/iu);
  if(reg&&/(?:bmd|kmy)\b/.test(fold(reg[2]))){
@@ -372,7 +378,7 @@ function parseNote(raw){
  if(!hits.length){
  if(dict.has(f)&&$(dict.get(f)).tagName==='TEXTAREA'){last=dict.get(f);continue}
  if(/^[^:]{1,40}:|^(?:fm|nm|plan|lab|tetkik|gss|dxa|frax|kontrol|takip)\b/.test(f))last='';
- if(last&&headingsOnly.has(last)&&!basic){let map=found.get(last);if(map?.size){let [k,s]=[...map].at(-1);map.delete(k);map.set(k+(/^[•*-]/.test(rawLine.trim())?'\n':' ')+line,s+' / '+line)}else add(last,line,line)}
+ if(last&&headingsOnly.has(last)&&!basic){let map=found.get(last);if(map?.size){let [k,s]=[...map].at(-1);map.delete(k);map.set(k+(/^[>↳◦•*-]/.test(rawLine.trim())?'\n':' ')+line,s+' / '+line)}else add(last,line,line)}
  else if(!basic)ignored++;continue}
  last='';
  hits.forEach((m,j)=>{let k=dict.get(m[1]),v=line.slice(m.index+m[0].length,hits[j+1]?.index).trim();

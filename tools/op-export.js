@@ -28,14 +28,12 @@ async function deck(review=false){
  let diagnoses=false;
  for(let t of text.split('\n')){
  let p=make('p'),pr=make('pPr'),r=make('r'),rp=make('rPr'),v=make('t');
- let bullet=t.startsWith('• ');
+ let detail=t.startsWith('◦ '),bullet=detail||t.startsWith('• ');
  if(!bullet)diagnoses=t===names.hx;
- if(bullet&&i===3&&j===0&&diagnoses){
-  const item=fold(t.slice(2));
-  if(!/^(?:\d|greft |pra |haftada |son |daha once |tedavi |takip |duzenli )/.test(item))rp.setAttribute('b','1')
- }
+ if(bullet&&i===3&&diagnoses)rp.setAttribute('b',detail?'0':'1');
+ if(detail){pr.setAttribute('lvl','1');rp.setAttribute('b','0')}
  if(bullet&&i===4&&/\b(?:kirigi|kirik|osteoporozu|osteoporoz oykusu)\b/.test(fold(t)))rp.setAttribute('b','1');
- pr.setAttribute('marL',bullet?235000:0);pr.setAttribute('indent',bullet?-210000:0);
+ pr.setAttribute('marL',detail?685800:bullet?235000:0);pr.setAttribute('indent',bullet?-210000:0);
  if(bullet){let bu=make('buChar');bu.setAttribute('char','•');pr.append(bu);t=t.slice(2)}
  else{pr.append(make('buNone'));if((i===3||i===4)&&t)rp.setAttribute('b','1')}
  rp.setAttribute('sz',size*100);rp.setAttribute('lang','tr-TR');v.textContent=t;r.append(rp,v);p.append(pr,r);body.append(p);
@@ -48,14 +46,94 @@ async function deck(review=false){
  function table(i,prefix){
  let index=0;for(let t of all(slides[i],'tbl'))for(let row of all(t,'tr').slice(1)){
  all(row,'tc').slice(1).forEach((cell,j)=>{let k=prefix+index+'_'+j;all(cell,'t')[0].textContent=val(k)});index++}}
- write(1,2,line('day'),16);write(2,0,lines('code sex age height weight bmi'),25);
+ write(1,2,line('day'),16);
  function bullets(keys){
  return keys.split(' ').filter(field).map(k=>{
- const items=field(k).split(['hx','ops','med'].includes(k)?/\n|;|,(?!\d)(?![^()]*\))/:/\n|;/).map(t=>t.trim().replace(/^(?:[-•*▪]|\d+[.)])\s+/,'')).filter(Boolean);
- return names[k]+'\n'+items.map(t=>'• '+t).join('\n')
+ const items=field(k).split(/\n|;/).flatMap(row=>{
+  if(!['hx','ops','med'].includes(k)||/^\s*(?:>|↳|◦|-)\s+/.test(row))return [row];
+  return row.split(/,(?!\d)(?![^()]*\))(?![^\[\]]*\])(?!\s*(?:doz|süre|takip|günde)\b)/i)
+ }).filter(t=>t.trim());
+ let hasParent=false;
+ const lines=items.map(t=>{
+  const explicit=/^(?:\t| {2,}|\s*(?:>|↳|◦|-)\s+)/.test(t);
+  const item=t.trim().replace(/^(?:[>↳◦•*▪-]|\d+[.)])\s+/,'');
+  const auto=/^(?:(?:19|20)\d{2}(?:['’]|\b)|\d+\s+(?:yil|ay|hafta)\b|greft |pra |haftada |son \d|daha once |tedavi |takip |duzenli |tani tarihi|izlem |operasyon plan)/.test(fold(item));
+  const detail=k==='hx'&&hasParent&&(explicit||auto);
+  hasParent=true;
+  return (detail?'◦ ':'• ')+item
+ });
+ return names[k]+'\n'+lines.join('\n')
  }).join('\n')
  }
- write(3,0,bullets('hx ops'),bullets('hx ops').length>380?13:16);write(3,1,bullets('med stop'),16);write(4,1,bullets('chief story'),19);
+ // Merge the demographic heading and the two history columns in the exported copy.
+ const identity=[line('code'),field('age')&&field('age')+' yaş',field('sex').toLocaleLowerCase('tr')].filter(Boolean).join(', ');
+ const measures=['height','weight','bmi'].map(line).filter(Boolean).join(', ');
+ const leftText=bullets('hx ops'),rightText=bullets('med stop');
+ const [leftBox,rightBox]=sh(3),tree=leftBox.parentNode;
+ const top=identity?125:42,available=698-top;
+ const leftWidth=rightText||measures?706:1234;
+ const rightWidth=leftText?526:1234;
+ const rightX=leftText?747:23;
+ const textMeter=document.createElement('canvas').getContext('2d');
+ function textFit(text,width,height,initial){
+  for(let size=initial;size>=10;size-=0.5){
+   textMeter.font='bold '+(size*4/3)+'px Arial';
+   let space=0;
+   for(const paragraph of text.split('\n')){
+    let length=0,rows=1,limit=width-(paragraph.startsWith('◦ ')?102:58);
+    for(const word of paragraph.split(/\s+/)){
+     const advance=textMeter.measureText(word+' ').width;
+     if(length+advance>limit){rows++;length=0}
+     length+=advance
+    }
+    space+=size*1.65*rows+7
+   }
+   if(space<height-14)return size
+  }
+  return 10
+ }
+ function summaryBox(box,text,x,width,height,start){
+  place(box,x,top,width,height);
+  const size=textFit(text,width,height,start);
+  write(3,sh(3).indexOf(box),text,size);
+  for(const p of all(box,'p')){
+   const pr=all(p,'pPr')[0],space=slides[3].createElementNS(A,'a:spcBef'),pts=slides[3].createElementNS(A,'a:spcPts');
+   pts.setAttribute('val',size<12?'70':pr.getAttribute('lvl')==='1'?'220':'430');
+   space.append(pts);pr.prepend(space)
+  }
+ }
+ summaryBox(leftBox,leftText,23,leftWidth,available,16);
+ const reserve=measures?78:0;
+ summaryBox(rightBox,rightText,rightX,rightWidth,available,16);
+ if(reserve&&rightText){
+  const size=textFit(rightText,rightWidth,available-reserve,16);
+  for(const pr of all(rightBox,'rPr'))pr.setAttribute('sz',size*100);
+  all(rightBox,'bodyPr')[0].setAttribute('bIns',reserve*9525)
+ }
+ function plainBox(id,x,y,w,h,text,size){
+  const box=sh(2)[0].cloneNode(true),nv=all(box,'cNvPr')[0];
+  nv.setAttribute('id',id);nv.setAttribute('name',id===41?'Olgu bilgileri':'Antropometri');
+  for(const node of [...all(box,'ph'),...all(box,'style'),...all(nv,'extLst')])node.remove();
+  tree.append(box);place(box,x,y,w,h);write(3,sh(3).indexOf(box),text,size);
+  return box
+ }
+ if(identity){
+  const titleBox=plainBox(41,4,7,1270,85,identity,24);
+  tree.insertBefore(titleBox,leftBox)
+ }
+ if(measures){
+  const x=rightText&&leftText?rightX+5:747;
+  const stats=plainBox(42,x,621,520,68,measures,textFit(measures,535,78,15));
+  const run=all(stats,'r')[0],bmi=line('bmi'),before=bmi?measures.slice(0,-bmi.length):measures;
+  if(before){
+   all(run,'rPr')[0].setAttribute('b','0');all(run,'t')[0].textContent=before;
+   if(bmi){
+    const last=run.cloneNode(true);all(last,'rPr')[0].setAttribute('b','1');all(last,'t')[0].textContent=bmi;run.after(last)
+   }
+  }
+ }
+ slides[3].summary=true;
+ write(4,1,bullets('chief story'),19);
  write(5,1,['dxdate','center','device','side'].map(line).filter(Boolean).join('     '),16);table(5,'d');
  const dxa=all(slides[5],'tbl')[0];
  all(dxa,'gridCol')[2].remove();
@@ -228,7 +306,7 @@ async function deck(review=false){
   all(all(frame,'xfrm')[0],'ext')[0].setAttribute('cy',rows().reduce((a,r)=>a+Number(r.getAttribute('h')),0))
  }
  const order=[1];
- for(const i of [1,2,3,4,14,5,6,7,8,9,10,11,12,13,15,16,17]){
+ for(const i of [1,3,4,14,5,6,12,7,8,9,10,11,13,15,16,17]){
   if(i===7)order.push(...after[7]);
   const content=sh(i).slice(i===2||i===3?0:1).some(n=>n.textContent.trim())||all(slides[i],'tbl').length;
   sh(i).filter(n=>!n.textContent.trim()).forEach(n=>n.remove());

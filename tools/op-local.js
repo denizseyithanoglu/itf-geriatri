@@ -41,9 +41,13 @@ function previewPage(){
   const color=style&&all(style,'srgbClr')[0]?.getAttribute('val');if(color)span.style.color='#'+color
  }
  }
+ const layout=sl.summary?el('div',page,'','grid'):page;
+ if(sl.summary)layout.style.gridTemplateColumns=innerWidth>700?'minmax(0, 4fr) minmax(0, 3fr)':'minmax(0, 1fr)';
  for(let [i,sp] of all(sl,'sp').entries()){
- const n=el(i?'p':'h3',page);n.style.whiteSpace='pre-wrap';n.style.overflowWrap='anywhere';
- for(const p of all(sp,'p')){const row=el('div',n,all(p,'buChar').length?'• ':'');paint(row,p)}
+ const id=all(sp,'cNvPr')[0].getAttribute('id');
+ const n=el((sl.summary?id==='41':!i)?'h3':'p',layout);
+ if(sl.summary&&innerWidth>700){n.style.gridColumn=id==='41'?'1 / -1':id==='42'?'2':'auto';if(id==='42')n.style.marginTop='0'}n.style.whiteSpace='pre-wrap';n.style.overflowWrap='anywhere';
+ for(const p of all(sp,'p')){const row=el('div',n,all(p,'buChar').length?'• ':'');if(all(p,'pPr')[0]?.getAttribute('lvl')==='1')row.style.paddingLeft='1.6em';paint(row,p)}
  }
  for(let table of all(sl,'tbl')){let t=el('table',el('div',page,'','scroll'));all(table,'tr').forEach((tr,i)=>{let row=el('tr',t);for(let td of all(tr,'tc'))paint(el(i?'td':'th',row),td)})}
  let imgs=sl.photos||[];
