@@ -65,7 +65,7 @@ for(let k of ['mof','hip']){let box=el('div',graphs);el('strong',box,names[k]);l
 el('output',risk).id='overall';
 let link=el('a',risk,'NOGG 2024, Bölüm 4, Tablo 5 ↗');link.href='https://www.nogg.org.uk/full-guideline/section-4-intervention-thresholds-and-strategy';link.target='_blank';link.rel='noreferrer';
 el('p',risk,'Renkli grafikler NOGG Manual Data Entry (KMY dahil) referansıdır. KMY bilgisi eksikse renkler kesin sınıfı göstermez. 50–69 yaşta tabloda yer almayan yaşlar için kesin sınıfı NOGG üzerinden kontrol edin. 70 yaşından itibaren eşikler sabittir.');
-group('08   Kırık risk faktörleri','smoke:Sigara|alcohol:Alkol|fall:Düşme (GSS)|frail:FRAIL / kırılganlık|app:İştah|loss:Kilo kaybı|mna:MNA-SF|family:Ebeveynde kalça kırığı');
+group('08   Kırık risk faktörleri','smoke:Sigara|alcohol:Alkol|family:Ebeveynde kalça kırığı');
 group('09   Sekonder osteoporoz','steroid:Glukokortikoid öyküsü (>3 ay), ilaç ve doz|duration:Başlangıç, süre ve doz azaltımı|infl:İnflamatuvar hastalık (RA, SLE)|dm:Tip 1 / tip 2 DM|meno:Erken menopoz (<45 yaş)|liver:Kronik karaciğer hastalığı|endo:Endokrin bozukluklar|mal:Malabsorpsiyon');
 group('10   Böbrek yetmezliği','vit:Aktif D vitamini ve doz|bind:Fosfat bağlayıcı ve türü');
 let lab=group('11   Laboratuvar ve kan sonuçları','ldate:Tetkik tarihi|wait:Bekleyen tetkikler ve istem tarihi');
@@ -74,7 +74,9 @@ grid(lab,'l',labs,['Tetkik','Sonuç ve birim','Referans aralığı']);
 let radio=group('12   Dorsolomber grafi ve diğer görüntüler','*radnote:Dorsolomber grafi bulguları');
 images('',{dl:'Dorsolomber grafi',thor:'Torakal lateral grafi',lom:'Lomber lateral grafi',pa:'PA akciğer grafisi'},radio);
 group('13   Radyoloji ve vertebra kırıkları','rdate:Çekim tarihi|rcenter:Görüntüleme merkezi|*report:Radyoloji görüşü ve tarihi|vertebra:Vertebra kırığı ve sayısı|grade:Seviye ve derece|compare:Önceki tetkiklerle karşılaştırma|extra:Ek bulgular (PA grafi, BT, MR)');
-group('14   Ek geriatrik sendromlar','memory:Unutkanlık|cog:MMSE / Mini-Cog|urine:Üriner inkontinans|fecal:Fekal inkontinans|constip:Kabızlık|sleep:Uyku sorunu|adl:GYA|iadl:EGYA|fear:Düşme korkusu|balance:Baş dönmesi ve denge|mood:Anhedoni|oral:Ağız, diş ve yutma|vision:Görme|hearing:İşitme');
+const gssFields='fall:Düşme|fear:Düşme korkusu|balance:Baş dönmesi ve denge|frail:FRAIL / kırılganlık|app:İştah|loss:Kilo kaybı|ons:Oral beslenme desteği (ONS)|mna:MNA-SF|shortening:Boy kısalması|oral:Ağız, diş ve yutma|urine:Üriner inkontinans|fecal:Fekal inkontinans|constip:Kabızlık|sleep:Uyku|rudb:RUDB|memory:Unutkanlık|cog:MMSE / Mini-Cog|mood:Anhedoni|adl:GYA|iadl:EGYA|vision:Görme|hearing:İşitme ve KBB';
+const gss=group('14   Geriatrik sendromlar (GSS)',gssFields);
+const gssKeys=gssFields.split('|').map(f=>f.split(':')[0]);
 let tx=group('15   Osteoporoz tedavileri','source:Bilgi kaynağı|unverified:Kullanımı doğrulanamayan ilaçlar');
 grid(tx,'t',['Güncel','Güncel','Geçmiş','Geçmiş','Geçmiş','Geçmiş'],['Dönem','İlaç ve doz','Tarih ve süre','Son doz','İntolerans / bırakma nedeni']);
 group('16–17   Konsey sorusu ve karar','*question:Konseye yöneltilen soru|*limits:Tedaviyi etkileyen yakınmalar ve kısıtlılıklar|*choices:Tedavi seçenekleri|*decision:Konsey kararı');
@@ -231,11 +233,19 @@ function parseNote(raw){
    capture('balance',f.match(/(?:ara sira |sik sik )?(?:bas donmesi|denge bozuklugu)[^.]+/));
    if(!f.includes(':')||/^gss/.test(f))return true
   }
+  const rudb=f.match(/\brudb\s*[:=]?\s*([+−-]|yok|var)(?=\s|[.,;]|$)/);
+  if(rudb)add('rudb',/^(?:var|\+)$/.test(rudb[1])?'Var':'Yok',line);
+  if(/^(?:istah|kilo|ons|beslenme|daha once ons|gss)\b/.test(f)){
+   const ons=f.match(/(?:^|[.;,]\s*)([^.;,]*\bons\b[^.;]*)/);
+   if(ons)add('ons',line.slice(ons.index+ons[0].length-ons[1].length,ons.index+ons[0].length),line)
+  }
+  if(/\bboy\b|^kisalma/.test(f))capture('shortening',f.match(/(?:belirgin |hafif |ileri )?(?:boy(?:da)?\s+)?kisalma(?:si)?\s*(?:[:=]\s*)?(?:yok|var|[+−-]|\d+(?:[.,]\d+)?\s*cm)/));
   const ger=f.match(/^(uyku|anhedoni|gorme|isitme|istah|kbb)\s*:\s*/);
   if(ger){
    let k={uyku:'sleep',anhedoni:'mood',gorme:'vision',isitme:'hearing',istah:'app',kbb:'hearing'}[ger[1]];
    const v=line.slice(ger[0].length);
-   if(k!=='hearing'||/isitme/.test(f))add(k,k==='app'?v.split(/[,;]/)[0]:k==='hearing'?v.split('.')[0]:v,line)
+   const value=k==='app'?v.split(/[,;]/)[0]:k==='sleep'&&rudb?v.replace(/\bRUDB\s*[:=]?\s*([+−-]|yok|var)(?=\s|[.,;]|$)/i,'').trim():v;
+   add(k,value,line)
   }
   if(/^cigneme|^dislerde/.test(f))add('oral',line,line);
   const change=f.match(/kilo\s*:\s*([^.;]*?(?:dusmus|azalmis|kaybetmis|vermis))/);
@@ -323,6 +333,7 @@ $('scan').onclick=()=>{
 $('apply').onclick=()=>{
  let chosen=choices.filter(c=>c.a.checked);if(!chosen.length)return;
  if(chosen.some(c=>val(c.k)!==c.old)){put('notice','Form değişti. Notu tekrar tarayın.');return}
+ if(chosen.some(c=>gssKeys.includes(c.k)))gss.open=true;
  prior=chosen;for(let c of chosen)$(c.k).value=c.v;
  invalidate();$('undo').disabled=false;put('notice',prior.length+' alan forma ve sunuma aktarıldı.');changed()
 };

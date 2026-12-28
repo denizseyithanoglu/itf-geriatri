@@ -102,10 +102,25 @@ async function deck(review=false){
  });
  write(7,6,results.every(field)&&val('bmd')?$('overall').textContent:'',16);
  write(7,7,slides[7].photos.length?'NOGG 2024, Manual Data Entry ve Tablo 5. Birleşik Krallık eşikleri (%). '+(val('bmd')==='Hayır'?'KMY’siz FRAX.':'Renkli grafikler KMY dahilse geçerlidir. ')+(num('hip')>12&&val('bmd')!=='Hayır'?'Kalça grafiğinin üst sınırı genişletildi.':''):'',11);
- write(8,1,lines('smoke alcohol fall frail'),20);write(8,2,lines('app loss mna family'),20);write(9,1,lines('steroid duration infl dm meno liver endo mal'),18);
+ write(8,1,lines('smoke alcohol'),20);write(8,2,line('family'),20);write(9,1,lines('steroid duration infl dm meno liver endo mal'),18);
  write(10,1,lines('vit bind'),22);write(11,1,line('ldate'));write(11,2,line('wait'),16);table(11,'l');
  ['report','vertebra','grade','compare','extra'].forEach((k,j)=>write(13,j+1,line(k),17));
- write(14,1,lines('memory cog urine fecal constip sleep adl iadl fear balance mood oral vision hearing'),16);write(15,1,'');table(15,'t');write(15,2,line('source'),16);write(15,3,line('unverified'),16);
+ // One section in form order. Keep each finding intact when continuing on another slide.
+ const pages=[[]];let cost=0;
+ const longGss=gssKeys.filter(field).length>15;
+ for(const key of gssKeys.filter(field)){
+  const text=line(key),rows=text.split('\n').reduce((n,v)=>n+Math.ceil(v.length/80),0);
+  if(cost&&(cost+rows>15||(longGss&&key==='urine'&&cost>=7))){pages.push([]);cost=0}
+  pages.at(-1).push(text);cost+=rows
+ }
+ after[14]=[];
+ pages.forEach((page,j)=>{
+  const i=j?slides.length:14;
+  if(j){slides.push(xml(parts[path(14)]));parts[rel(i)]=parts[rel(14)];after[14].push(i)}
+  write(i,0,'Geriatrik sendromlar'+(pages.length>1?'   '+(j+1)+' / '+pages.length:''),30);
+  write(i,1,page.join('\n'),18)
+ });
+ write(15,1,'');table(15,'t');write(15,2,line('source'),16);write(15,3,line('unverified'),16);
  ['question','limits','choices'].forEach((k,j)=>write(16,j+1,line(k),19));write(17,1,val('decision'),22);
  // The source template stays unchanged. Style only the generated table cells.
  for(let i of [5,11,15])for(let cell of all(slides[i],'tc')){
