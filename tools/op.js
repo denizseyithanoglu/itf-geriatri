@@ -21,45 +21,60 @@ const areas=['L1','L2','L3','L4','L1–L4 total','Femur boynu','Femur total (tot
 group('01–02   Konsey ve olgu bilgileri','day:Konsey tarihi|code:Anonim olgu kodu|age:Yaş|sex:Cinsiyet:Kadın:Erkek|height:Boy (cm)|weight:Kilo (kg)|bmi:VKİ (kg/m²)',true);
 $('code').maxLength=16;
 group('03–04   Özgeçmiş, ilaçlar ve hikâye','*hx:Kronik hastalıklar, süreleri ve takip birimi|*ops:Ameliyatlar ve tarihleri|*med:İlaçlar, doz ve sıklık|*stop:Bırakılan ilaçlar ve nedenleri|*chief:Aktif şikâyetler|*story:Anamnez');
-let bone=group('05   DXA ölçümleri ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Frajilite kırığı öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe|*dxnote:DXA raporu ile ilgili not');
+let bone=group('05   DXA ölçümleri ve kırık öyküsü','dxdate:DXA tarihi|center:Merkez|device:Cihaz|side:Taraf|fx:Geçirilmiş kırık öyküsü|site:Kırık tarihi ve bölgesi|trauma:Travma mekanizması|exclude:Dışlanan vertebra ve gerekçe|*dxnote:DXA raporu ile ilgili not');
 bone.open=true;
 grid(bone,'d',areas,['Bölge','T-skoru','BMD (g/cm²)']);
-el('small',bone,'Sunumda boş ölçümler “Yok” olarak görünür. Bu ifade ölçüm bilgisinin girilmediği anlamına gelir.');
+el('small',bone,'Boş alanlar, ölçülmemiş satırlar ve içeriği olmayan bölümler sunuma eklenmez.');
 // Keep legacy Z scores when re-saving earlier case files without displaying them.
 areas.forEach((r,i)=>{let a=el('input',bone);a.type='hidden';a.id='d'+i+'_1';names[a.id]=r+' Z-skoru'});
 
+const photoLabels={},baseKey=k=>k.split('__')[0],photoKeys=id=>Object.keys(pics).filter(k=>baseKey(k)===id);
+let loadingPhotos=0;
 function images(title,keys,target=null){
- let d=target||group(title);
- el('p',d,'Sonuçları yazabilir, görüntü ekleyebilir veya ikisini birlikte kullanabilirsiniz. Fotoğraflar sunuma doğrudan eklenir.'+(keys.dl?'':' Değerleri tabloya aktarmadan önce görüntüyle karşılaştırıp onaylayın.'));
- let g=el('div',d,'','grid');
- for(let [id,k] of Object.entries(keys)){
- let box=el('div',g),l=el('label',box,k),a=el('input',l),im=el('img',l,'','preview');a.type='file';a.accept='image/png,image/jpeg';a.id=id;
- const clear=el('button',box,'Görüntüyü kaldır');clear.type='button';clear.hidden=true;clear.id='clear_'+id;
- clear.onclick=()=>{delete pics[id];a.value='';im.removeAttribute('src');clear.hidden=true;changed();syncReaders()};
- a.onchange=async()=>{clear.hidden=true;delete pics[id];syncReaders();im.removeAttribute('src');let file=a.files[0];if(!file)return;
- try{let b=await createImageBitmap(file);if(file!==a.files[0])return;let c=document.createElement('canvas'),m=Math.min(1,2000/Math.max(b.width,b.height));c.width=b.width*m;c.height=b.height*m;c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();im.src=c.toDataURL();pics[id]=c;clear.hidden=false;changed();syncReaders();if(scanKeys.includes(id)&&$('ocrAuto').checked&&!reader.open)readPhoto(id)}
- catch{a.value='';alert('Görüntü okunamadı. PNG veya JPEG seçin.')}}}
- el('small',d,'Kimlik bilgilerini önceden silin. Görüntüler sunum için en çok 2000 piksele ölçeklenir.')
+ const d=target||group(title);
+ el('p',d,'Birden fazla PNG, JPEG veya WebP seçebilirsiniz. Eklenen her görüntü sunumda ayrı bir slaytta yer alır. Kimlik bilgilerini önceden silin.');
+ const g=el('div',d,'','grid');
+ for(const [id,k] of Object.entries(keys)){
+  photoLabels[id]=k;
+  const box=el('div',g),a=el('input',el('label',box,k));a.type='file';a.accept='image/png,image/jpeg,image/webp';a.multiple=true;a.id=id;
+  el('div',box).id='gallery_'+id;
+  a.onchange=async()=>{
+   const files=[...a.files];a.value='';loadingPhotos++;a.disabled=true;
+   const added=[];
+   for(const f of files)try{
+    const b=await createImageBitmap(f),c=document.createElement('canvas'),m=Math.min(1,2000/Math.max(b.width,b.height));
+    c.width=b.width*m;c.height=b.height*m;c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();
+    let key=id,n=1;while(pics[key])key=id+'__'+(++n);
+    pics[key]=c;added.push(key)
+   }catch{alert('Bir görüntü okunamadı. PNG, JPEG veya WebP seçin.')}
+   loadingPhotos--;a.disabled=false;changed();syncReaders();
+   if(scanKeys.includes(id)&&$('ocrAuto').checked){scanQueue.push(...added);nextPhoto()}
+  }
+ }
 }
 images('06   DXA görüntüleri',{lum:'Lomber omurga',fem:'Proksimal femur',dxall:'Birleşik DXA raporu'});
 list.at(-1).open=true;
-let risk=group('07   FRAX ve NOGG 2024','model:FRAX ülke modeli|fdate:FRAX tarihi|fa:FRAX yaşı (farklıysa)|bmd:Femur boynu KMY dahil mi?:Evet:Hayır|gc:FRAX glukokortikoid:Evet:Hayır|mof:Majör osteoporotik kırık (%)|hip:Kalça kırığı (%)',true);
-el('p',risk,'FRAX ile hesaplanan 10 yıllık olasılıkları girin. Birleşik Krallık eşikleri yalnızca karşılaştırma içindir. Grafikler tedavi önerisi vermez.');
+let risk=group('07   FRAX ve NOGG 2024','mof:Majör osteoporotik kırık (%)|hip:Kalça kırığı (%)|fa:FRAX yaşı|bmd:Femur boynu KMY dahil mi?:Evet:Hayır|model:FRAX ülke modeli|fdate:FRAX tarihi|gc:FRAX glukokortikoid:Evet:Hayır',true);
+images('',{frax:'FRAX sonuç ekranı yükle'},risk);
+const more=el('details',risk);el('summary',more,'Ek bilgiler · ülke, tarih ve glukokortikoid');
+const extraGrid=el('div',more,'','grid');for(const id of ['model','fdate','gc'])extraGrid.append($(id).parentElement);
+risk.insertBefore($('frax').closest('.grid'),risk.firstElementChild.nextElementSibling);
+el('p',risk,'Hesapladığınız FRAX sonucunu yükleyip değerleri onaylayın veya yüzdeleri yazın. Birleşik Krallık eşikleri yalnızca karşılaştırma içindir. Grafikler tedavi önerisi vermez.');
 let graphs=el('div',risk,'','grid');
 for(let k of ['mof','hip']){let box=el('div',graphs);el('strong',box,names[k]);let c=el('canvas',box);c.id=k+'Chart';c.width=960;c.height=870;el('small',box).id=k+'Result'}
 el('output',risk).id='overall';
 let link=el('a',risk,'NOGG 2024, Bölüm 4, Tablo 5 ↗');link.href='https://www.nogg.org.uk/full-guideline/section-4-intervention-thresholds-and-strategy';link.target='_blank';link.rel='noreferrer';
 el('p',risk,'Renkli grafikler NOGG Manual Data Entry (KMY dahil) referansıdır. KMY bilgisi eksikse renkler kesin sınıfı göstermez. 50–69 yaşta tabloda yer almayan yaşlar için kesin sınıfı NOGG üzerinden kontrol edin. 70 yaşından itibaren eşikler sabittir.');
-group('08   Kırık risk faktörleri','smoke:Sigara|alcohol:Alkol|fall:Son bir yılda düşme ve sayı|frail:FRAIL / kırılganlık|app:İştah azalması|loss:Kilo kaybı|mna:MNA-SF|family:Ebeveynde kalça kırığı');
+group('08   Kırık risk faktörleri','smoke:Sigara|alcohol:Alkol|fall:Düşme (GSS)|frail:FRAIL / kırılganlık|app:İştah|loss:Kilo kaybı|mna:MNA-SF|family:Ebeveynde kalça kırığı');
 group('09   Sekonder osteoporoz','steroid:Glukokortikoid öyküsü (>3 ay), ilaç ve doz|duration:Başlangıç, süre ve doz azaltımı|infl:İnflamatuvar hastalık (RA, SLE)|dm:Tip 1 / tip 2 DM|meno:Erken menopoz (<45 yaş)|liver:Kronik karaciğer hastalığı|endo:Endokrin bozukluklar|mal:Malabsorpsiyon');
 group('10   Böbrek yetmezliği','vit:Aktif D vitamini ve doz|bind:Fosfat bağlayıcı ve türü');
 let lab=group('11   Laboratuvar ve kan sonuçları','ldate:Tetkik tarihi|wait:Bekleyen tetkikler ve istem tarihi');
-images('',{blood:'Kan sonuçları (PNG veya JPEG)'},lab);
+images('',{blood:'Kan sonuçları'},lab);
 grid(lab,'l',labs,['Tetkik','Sonuç ve birim','Referans aralığı']);
 let radio=group('12   Dorsolomber grafi ve diğer görüntüler','*radnote:Dorsolomber grafi bulguları');
 images('',{dl:'Dorsolomber grafi',thor:'Torakal lateral grafi',lom:'Lomber lateral grafi',pa:'PA akciğer grafisi'},radio);
 group('13   Radyoloji ve vertebra kırıkları','rdate:Çekim tarihi|rcenter:Görüntüleme merkezi|*report:Radyoloji görüşü ve tarihi|vertebra:Vertebra kırığı ve sayısı|grade:Seviye ve derece|compare:Önceki tetkiklerle karşılaştırma|extra:Ek bulgular (PA grafi, BT, MR)');
-group('14   Ek geriatrik sendromlar','memory:Unutkanlık|cog:MMSE / Mini-Cog|urine:Üriner inkontinans|fecal:Fekal inkontinans|constip:Kabızlık|sleep:Uyku sorunu|adl:GYA|iadl:EGYA');
+group('14   Ek geriatrik sendromlar','memory:Unutkanlık|cog:MMSE / Mini-Cog|urine:Üriner inkontinans|fecal:Fekal inkontinans|constip:Kabızlık|sleep:Uyku sorunu|adl:GYA|iadl:EGYA|fear:Düşme korkusu|balance:Baş dönmesi ve denge|mood:Anhedoni|oral:Ağız, diş ve yutma|vision:Görme|hearing:İşitme');
 let tx=group('15   Osteoporoz tedavileri','source:Bilgi kaynağı|unverified:Kullanımı doğrulanamayan ilaçlar');
 grid(tx,'t',['Güncel','Güncel','Geçmiş','Geçmiş','Geçmiş','Geçmiş'],['Dönem','İlaç ve doz','Tarih ve süre','Son doz','İntolerans / bırakma nedeni']);
 group('16–17   Konsey sorusu ve karar','*question:Konseye yöneltilen soru|*limits:Tedaviyi etkileyen yakınmalar ve kısıtlılıklar|*choices:Tedavi seçenekleri|*decision:Konsey kararı');
@@ -136,8 +151,8 @@ artReady.then(update).catch(()=>put('status','NOGG görselleri yüklenemedi.'));
 $('expand').onclick=()=>{let open=list.some(d=>!d.open);list.forEach(d=>d.open=open);put('expand',open?'Tümünü kapat':'Tümünü aç')};
 $('reset').onclick=()=>{if(confirm('Bu olgunun tüm bilgileri ve görüntüleri silinsin mi?')){form.reset();$('raw').value='';$('verified').checked=false;location.reload()}};
 const fold=s=>s.toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-const aliases={age:'yaş|yaşı',sex:'cinsiyet|cinsiyeti',weight:'kilo|kilosu|ağırlık|vücut ağırlığı',height:'boy|boyu',bmi:'vkİ|bmi|vücut kitle indeksi',hx:'hast|hastalıklar|kronik hastalıklar|özgeçmiş|tanılar|ek hastalıklar',med:'ilaç|ilaçlar|ilaçları|kullandığı ilaçlar|tedavi|kullandığı ilaçları',ops:'ameliyat|operasyon|operasyonlar|ameliyatlar|op öyküsü',story:'anamnez|hikaye|öykü|hikayesi|kısa anamnez|kontrol',chief:'şikayet|şikayetler|aktif şikayetler|yakınma|başvuru nedeni',smoke:'sigara',alcohol:'alkol',fall:'düşme|düşme öyküsü|son 1 yılda düşme',frail:'frail|kırılganlık',app:'iştah azalması',loss:'kilo kaybı',mna:'mna-sf|mna sf|mnasf',adl:'gya|adl|bgya',iadl:'egya|iadl|i-adl',cog:'mmse|mini-cog|minicog',urine:'üriner inkontinans|idrar kaçırma',fecal:'fekal inkontinans',constip:'kabızlık',memory:'unutkanlık',sleep:'uyku sorunu|uyku bozukluğu',fx:'frajilite kırığı|kırık öyküsü',site:'kırık bölgesi',family:'ebeveynde kalça kırığı',steroid:'steroid|glukokortikoid|kortikosteroid',mof:'frax majör|majör kırık riski|majör osteoporotik kırık riski|majör|mof|major kırık',hip:'frax kalça|kalça kırık riski|kalça kırığı riski|kalça|hip',report:'radyoloji|radyoloji raporu',dxdate:'dxa tarihi',ldate:'tetkik tarihi|laboratuvar tarihi',t0_0:'mevcut osteoporoz tedavisi|mevcut op tedavisi',t2_0:'geçmiş op tedavisi|önceki osteoporoz tedavisi',question:'konsey sorusu|danışılma nedeni'};
-const labAlias=['üre|bun','kreatinin|kre|cr','egfr|gfr|ckd-epi','albümin|alb','kalsiyum|ca','düzeltilmiş ca|düzeltilmiş kalsiyum|düz ca','fosfor|p','magnezyum|mg','25-oh d|25-oh d vitamini|25 hidroksi vitamin d|vit d|d vitamini|25(oh)d','pth','alp','b-alp|bone alp','beta-ctx|ctx|β-ctx','24 saat idrar ca','24 saat idrar kreatinin','spot idrar ca','spot idrar kreatinin','hemogram','sedim|sedimantasyon','crp','tft','akş','hba1c','kcft'];
+const aliases={age:'yaş|yaşı',sex:'cinsiyet|cinsiyeti',weight:'kilo|kilosu|ağırlık|vücut ağırlığı',height:'boy|boyu',bmi:'vkİ|bmi|vücut kitle indeksi',hx:'hast|hastalıklar|kronik hastalıklar|özgeçmiş|tanılar|ek hastalıklar',med:'ilaç|ilaçlar|ilaçları|kullandığı ilaçlar|tedavi|kullandığı ilaçları',stop:'kesilen|kesilen ilaçlar|bırakılan ilaçlar',ops:'op|ameliyat|operasyon|operasyonlar|ameliyatlar|op öyküsü',story:'anamnez|hikaye|öykü|hikayesi|kısa anamnez|kontrol',chief:'aktif yakınması|aktif yakınma|şikayet|şikayetler|aktif şikayetler|yakınma|başvuru nedeni',smoke:'sigara',alcohol:'alkol',fall:'düşme|düşme öyküsü|son 1 yılda düşme',frail:'frail|kırılganlık',app:'iştah azalması',loss:'kilo kaybı',mna:'mna-sf|mna sf|mnasf',adl:'gya|adl|bgya',iadl:'egya|iadl|i-adl',cog:'mmse|mini-cog|minicog',urine:'üriner inkontinans|idrar kaçırma',fecal:'fekal inkontinans',constip:'kabızlık',memory:'unutkanlık',sleep:'uyku sorunu|uyku bozukluğu',fx:'frajilite kırığı|kırık öyküsü',site:'kırık bölgesi',family:'ebeveynde kalça kırığı',steroid:'steroid|glukokortikoid|kortikosteroid',mof:'frax majör|majör kırık riski|majör osteoporotik kırık riski|majör|mof|major kırık',hip:'frax kalça|kalça kırık riski|kalça kırığı riski|kalça|hip',report:'radyoloji|radyoloji raporu',dxdate:'dxa tarihi',ldate:'tetkik tarihi|laboratuvar tarihi',t0_0:'mevcut osteoporoz tedavisi|mevcut op tedavisi',t2_0:'geçmiş op tedavisi|önceki osteoporoz tedavisi',question:'konsey sorusu|danışılma nedeni'};
+const labAlias=['üre|bun','kreatinin|kre|cr','egfr|gfr|ckd-epi','albümin|alb','kalsiyum|ca','d.ca|düzeltilmiş ca|düzeltilmiş kalsiyum|düz ca','fosfor|p','magnezyum|mg','25-oh d|25-oh d vitamini|25 hidroksi vitamin d|vit d|d vitamini|25(oh)d','pth','alp','b-alp|bone alp','beta-ctx|ctx|β-ctx','24 saat idrar ca','24 saat idrar kreatinin','spot idrar ca','spot idrar kreatinin','hemogram','sedim|sedimantasyon','crp','tft','akş','hba1c','kcft'];
 labAlias.forEach((a,i)=>aliases['l'+i+'_0']=a);
 ['l1','l2','l3','l4','l1-4|l1-l4|l1–l4|lomber 1-4|l1-l4 total|l1–l4 total|l1-4 total','femur boynu|femur boyun|femur neck|femoral neck','total kalça|femur toplam|total femur|femur total|total hip|kalça total','ön kol|önkol'].forEach((a,i)=>aliases['d'+i+'_0']=a);
 const dict=new Map;for(let [k,a] of Object.entries(aliases))for(let key of a.split('|'))dict.set(fold(key),k);
@@ -176,17 +191,88 @@ function parseNote(raw){
  if(['height','weight','bmi','age','mof','hip'].includes(k)){let m=v.match(/^%?\s*(\d+(?:[.,]\d+)?)\s*(?:%|kg|cm|yaş|yıl)?$/i);if(!m)return;v=m[1]}
  if(k==='age'&&(!Number.isInteger(+v)||+v<1||+v>120))return;
  if(k==='sex'){let x=fold(v);v=['k','kadin','bayan','f','female'].includes(x)?'Kadın':['e','erkek','m','male'].includes(x)?'Erkek':'';if(!v)return}
- if(/^d\d_0$/.test(k)){let m=v.replace(/−/g,'-').match(/^([+-]?\d+(?:[.,]\d+)?)(?:\s*\((\d+(?:[.,]\d+)?)\))?$/);if(!m)return;if(m[2])add(k.replace('_0','_2'),m[2],line);v=m[1]}
+ if(/^d\d_0$/.test(k)){let m=v.replace(/−/g,'-').match(/^([+-]?\d+(?:[.,]\d+)?)(?:\s*\((\d*[.,]\d+|\d+)\))?$/);if(!m)return;if(m[2])add(k.replace('_0','_2'),m[2].replace(/^[.,]/,'0$&'),line);v=m[1]}
  if(/^l[0-9]/.test(k)&&!/[0-9]/.test(v))return;
  if(!found.has(k))found.set(k,new Map);let map=found.get(k);map.set(v,(date?date+' — ':'')+line)
  }
+ let next='',first=true;
+ function clinical(line,f){
+  next='';
+  const capture=(key,m)=>{if(m)add(key,line.slice(m.index,m.index+m[0].length),line)};
+  if(first){
+   first=false;
+   const a=f.match(/^(\d{2,3})\s*[,;]\s*(?=[a-z])/);
+   if(a&&+a[1]>=18&&+a[1]<=120)add('age',a[1],line)
+  }
+  const h=f.match(/^(hast|hastaliklar|op|ameliyatlar|kesilen(?: ilaclar)?|aktif yakinmasi|ilaclar)\s*[:=]\s*/);
+  if(h){next=dict.get(h[1]);add(next,line.slice(h[0].length),line);return true}
+  if(/^(soygecmis|aile oykusu|osteoporoz|kiriklar?)\s*:/.test(f)||/^(?:anne|baba)(?:de|da|['’]d[ae])?\s/.test(f)){
+   for(const m of f.matchAll(/(?:anne|baba|ebeveyn)[^.;]{0,65}?kalca\s*(?:kirig[iı]?|kirik|fx)(?:\s*(?:[+-]|yok|var))?/g)){
+    const who=m[0].startsWith('anne')?'Anne':m[0].startsWith('baba')?'Baba':'Ebeveyn';
+    const sign=/(?:-|yok)$/.test(m[0])?'Yok':/(?:[+]|var)$/.test(m[0])?'Var':'';
+    if(/bilinmiyor|suphe|[?]|degil/.test(f.slice(m.index).split(';')[0])||(!sign&&/yok|yoktur/.test(f.slice(m.index))))continue;
+    add('family',who+' — '+(sign||'Var'),line)
+   }
+   if(!/^(soygecmis|aile oykusu|anne|baba)/.test(f)){
+    for(const m of f.matchAll(/(?:^|[,;])\s*[^,;]*(?:\bfx\b|kirig[iı]?\b|kirik\b)[^,;]*/g)){
+     if(/anne|baba|ebeveyn|aile|kardes|risk/.test(m[0]))continue;
+     let desc=line.slice(m.index,m.index+m[0].length).replace(/^[,;]\s*|^[^:]+:\s*/g,'').trim();
+     add('fx',desc,line)
+    }
+   }
+   if(/^osteoporoz/.test(f)&&/sigara\s*[-−]/.test(f))add('smoke','Yok',line);
+   return true
+  }
+  if(/^(?:gss\s*:|sigara\s*[-+−]|alkol\s*[-+−]|ui\s*[-+−]|fi\s*[-+−]|kabizlik\s*[-+−]|dusme\s*[-+−])/.test(f)){
+   const signs={sigara:'smoke',alkol:'alcohol',dusme:'fall','dusme korkusu':'fear',ui:'urine',fi:'fecal',kabizlik:'constip'};
+   for(const m of f.matchAll(/\b(sigara|alkol|dusme korkusu|dusme|ui|fi|kabizlik)\s*([+−-])(?:\s*\([^)]*\))?/g)){
+    let qual=m[0].indexOf('(');add(signs[m[1]],(m[2]==='+'?'Var':'Yok')+(qual<0?'':' '+line.slice(m.index+qual,m.index+m[0].length)),line)
+   }
+   capture('balance',f.match(/(?:ara sira |sik sik )?(?:bas donmesi|denge bozuklugu)[^.]+/));
+   if(!f.includes(':')||/^gss/.test(f))return true
+  }
+  const ger=f.match(/^(uyku|anhedoni|gorme|isitme|istah|kbb)\s*:\s*/);
+  if(ger){
+   let k={uyku:'sleep',anhedoni:'mood',gorme:'vision',isitme:'hearing',istah:'app',kbb:'hearing'}[ger[1]];
+   const v=line.slice(ger[0].length);
+   if(k!=='hearing'||/isitme/.test(f))add(k,k==='app'?v.split(/[,;]/)[0]:k==='hearing'?v.split('.')[0]:v,line)
+  }
+  if(/^cigneme|^dislerde/.test(f))add('oral',line,line);
+  const change=f.match(/kilo\s*:\s*([^.;]*?(?:dusmus|azalmis|kaybetmis|vermis))/);
+  if(change){
+   add('loss',line.slice(change.index,change.index+change[0].length).split(':').slice(1).join(':'),line);
+   const now=change[1].match(/(\d+(?:[.,]\d+)?)\s*kg(?:['’]?(?:ye|ya|a|e))?\s*(?:dusmus|azalmis)/);
+   if(now)add('weight',now[1],line)
+  }
+  const height=f.match(/\bboy\s*:\s*(\d{2,3}(?:[.,]\d+)?)\b/);if(height)add('height',height[1],line);
+  if(/^e?gya\b/.test(f)&&!/\bmna|mmse|mini-cog/.test(f)){
+   for(const m of f.matchAll(/\b(e?gya)\s*[:=]?\s*([^,;]+?)(?=\s+e?gya\b|[,;]|$)/g))add(m[1]==='gya'?'adl':'iadl',line.slice(m.index+m[0].length-m[2].length,m.index+m[0].length),line);
+   return true
+  }
+  const dx=f.match(/^([a-z]+\s+\d{4}|\d{1,2}[./-](?:\d{1,2}[./-])?\d{4})\s+dxa\s*(?:\(([^)]+)\))?/);
+  if(dx){add('dxdate',line.slice(0,dx[1].length),line);if(dx[2])add('device',line.match(/\(([^)]+)\)/)[1],line)}
+  if(/^lab\s*:/.test(f)&&/[,;]\s*[a-z]/.test(f)){
+   for(const part of line.split(/[,;](?!\d)/)){
+    const frag=part.replace(/^\s*lab\s*:\s*/i,'').split(/\.\s+(?=[a-zA-ZÇĞİÖŞÜçğıöşü])/);
+    for(const field of frag){
+     const ggt=fold(field).match(/^ggt\s*:\s*(\d+(?:[.,]\d+)?)/);if(ggt)add('l23_0','GGT '+ggt[1],line);
+     const m=fold(field).match(/^([^:]+):\s*([<>]?\s*\d+(?:[.,]\d+)?)(?:\s|$)/);
+     if(m&&/^l\d+_0$/.test(dict.get(m[1])))add(dict.get(m[1]),field.split(':')[1].split('(')[0],line)
+    }
+   }
+   return true
+  }
+  return false
+ }
+
  for(let rawLine of raw.split(/\r?\n/)){
- let line=rawLine.trim().replace(/^[•*]\s*/,''),f=fold(line);if(!line){last='';continue}
+ let line=rawLine.trim().replace(/^[•*]\s*/,''),f=fold(line);if(!line){if(!['hx','chief'].includes(last))last='';continue}
  if(sensitive(line)){for(let [k,v] of demographics(line,true))add(k,v,names[k]+' '+v);last='';ignored++;continue}
  let dt=f.match(/^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/);if(dt){date=dt[0];last=''}
  const demo=demographics(line);let basic=demo.length>0;
  for(let [k,v] of demo)add(k,v,line);
  if(basic)last='';
+ if(clinical(line,f)){last=next;continue}
  const reg=line.match(/^(L[1-4](?:\s*[-–]\s*L?4(?:\s+total)?)?|femur\s+boy(?:nu|un)|femur\s+total|total\s+femur|total\s+kalça|ön\s*kol)\b\s*[:=]?\s*(.*)$/iu);
  if(reg&&/(?:bmd|kmy)\b/.test(fold(reg[2]))){
   const index=region(reg[1],'dxall'),tail=fold(reg[2]).replace(/[−–]/g,'-');
@@ -210,7 +296,7 @@ function parseNote(raw){
  if(!hits.length){
  if(dict.has(f)&&$(dict.get(f)).tagName==='TEXTAREA'){last=dict.get(f);continue}
  if(/^[^:]{1,40}:|^(?:fm|nm|plan|lab|tetkik|gss|dxa|frax|kontrol|takip)\b/.test(f))last='';
- if(last&&headingsOnly.has(last)){let map=found.get(last);if(map?.size){let [k,s]=[...map].at(-1);map.delete(k);map.set(k+'\n'+line,s+' / '+line)}else add(last,line,line)}
+ if(last&&headingsOnly.has(last)&&!basic){let map=found.get(last);if(map?.size){let [k,s]=[...map].at(-1);map.delete(k);map.set(k+(/^[•*-]/.test(rawLine.trim())?'\n':' ')+line,s+' / '+line)}else add(last,line,line)}
  else if(!basic)ignored++;continue}
  last='';
  hits.forEach((m,j)=>{let k=dict.get(m[1]),v=line.slice(m.index+m[0].length,hits[j+1]?.index).trim();

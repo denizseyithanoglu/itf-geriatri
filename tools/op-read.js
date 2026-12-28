@@ -1,6 +1,6 @@
 'use strict';
 // The script asset contains only compressed OCR dependencies. No image fetches.
-const scanKeys=['lum','fem','dxall','blood'];
+const scanKeys=['lum','fem','dxall','blood','frax'];
 async function localReader(data,english){
  if(!globalThis.boardEngine)await new Promise((resolve,reject)=>{
   const js=document.createElement('script');js.src='op-engine.js';js.onload=resolve;js.onerror=reject;document.head.append(js)
@@ -155,33 +155,76 @@ restore.onclick=()=>{
  let n=0;for(let c of previousRead)if(val(c.id)===c.after){$(c.id).value=c.before;n++}
  previousRead=[];restore.hidden=true;changed();put('status',n+' hücre geri alındı. Sonraki değişiklikler korundu.')
 };
+let scanQueue=[];
+function nextPhoto(){
+ if(reader.open||reading)return;
+ while(scanQueue.length){const k=scanQueue.shift();if(pics[k]){readPhoto(k);return}}
+}
 function syncReaders(reset=false){
- if(reset){previousRead=[];restore.hidden=true}
- for(let k of scanKeys)if($('read_'+k))$('read_'+k).hidden=!pics[k];
+ if(reset){previousRead=[];restore.hidden=true;scanQueue=[]}
+ for(const id of slots){
+  const gallery=$('gallery_'+id);gallery.replaceChildren();
+  photoKeys(id).forEach((key,i)=>{
+   const card=el('div',gallery),im=el('img',card,'','preview');im.src=pics[key].toDataURL();im.alt=photoLabels[id]+' '+(i+1);
+   const row=el('div',card,'','row');
+   if(scanKeys.includes(id)){
+    const btn=el('button',row,'Görüntüyü oku','main');btn.type='button';btn.id='read_'+key;btn.onclick=()=>readPhoto(key)
+   }
+   const clear=el('button',row,'Kaldır');clear.type='button';clear.id='clear_'+key;
+   clear.onclick=()=>{delete pics[key];scanQueue=scanQueue.filter(k=>k!==key);changed();syncReaders()}
+  })
+ }
  if(reading&&(reset||reading.source!==pics[reading.key]))reader.close()
 }
 cancel.onclick=()=>reader.close();
-reader.onclose=()=>{reading=null;bodyOCR.replaceChildren();info.textContent=''};
+reader.onclose=()=>{reading=null;bodyOCR.replaceChildren();info.textContent='';nextPhoto()};
+function fraxInfo(rows,source){
+ const out=[];
+ for(const row of rows){
+  const f=fold(row.text);
+  const add=(id,v)=>{if(v&&!out.some(t=>t.id===id&&t.v===v))out.push({id,v,row})};
+  const age=f.match(/\b(?:yas|age)\s*[:=]?\s*([4-8]\d|90)\b/);
+  if(age){add('fa',age[1]);if(!val('age'))add('age',age[1])}
+  if(/\b(?:bmd|kmy)\s+ile\b|with bmd/.test(f))add('bmd','Evet');
+  if(/\b(?:bmd|kmy)\s*(?:olmadan|yok|siz)\b|without bmd/.test(f))add('bmd','Hayır');
+  for(const [id,rx] of [['mof',/(?:ma[jy]or osteo\w*|major op)(?:\s+(?:kirik|fracture))?\s*[:=]?\s*%?\s*(\d+(?:[.,]\d+)?)\s*(?:%|x|$)/],['hip',/(?:kalca kirigi|hip fracture)\s*[:=]?\s*%?\s*(\d+(?:[.,]\d+)?)\s*(?:%|x|$)/],['bmi',/\bbm[i!1]\s*:?\s*(\d+[.,]\d+)/],['weight',/agirlik\s*kg\s*(\d+(?:[.,]\d+)?)/],['height',/\bboy\s*cm\s*(\d{2,3})/]]){
+   if(id==='hip'&&/ebeveyn|parent/.test(f))continue;
+   const m=f.match(rx);if(m)add(id,m[1])
+  }
+  // Only recognize a coloured selection immediately before one of the two labels.
+  const choices=row.words.filter(w=>/^(kadin|erkek)$/.test(fold(w.txt)));
+  if(choices.length===2){
+   const chosen=choices.filter(w=>{
+    const h=Math.round(w.h),x=Math.round(w.x-h*1.45),y=Math.round(w.y);if(x<0||h<5)return false;
+    const data=source.getContext('2d').getImageData(x,y,Math.ceil(h*1.4),h).data;
+    let count=0;for(let i=0;i<data.length;i+=4)if(data[i+1]>data[i]+65&&data[i+2]>data[i]+65)count++;
+    return count>h*h*.22
+   });
+   if(chosen.length===1)add('sex',fold(chosen[0].txt)==='erkek'?'Erkek':'Kadın')
+  }
+ }
+ return out
+}
 function showCandidates(state,rows){
- const {key,source}=state,isLab=key==='blood',options=isLab?labs:areas;
+ const {key,source}=state,type=baseKey(key),isLab=type==='blood',frax=type==='frax',options=isLab?labs:areas;
  const headings=isLab?['Sonuç ve birim','Referans aralığı']:['T-skoru','BMD (g/cm²)'];
- const boxes=[],raw=proposals(rows,key),meta=isLab?[]:reportInfo(rows);
- const intro=el('p',bodyOCR,'Görüntüdeki satırı öneriyle karşılaştırın. Eksi işaretlerini, virgülleri, birimleri ve doğru satırı kontrol edin. Yalnızca doğruladığınız hücreleri işaretleyin. Boş önerileri elle tamamlayabilirsiniz.');
+ const boxes=[],raw=frax?[]:proposals(rows,type),meta=frax?fraxInfo(rows,source):isLab?[]:reportInfo(rows);
+ const intro=el('p',bodyOCR,frax?'Aşağıdaki sonuçları kaynak görüntüyle karşılaştırıp onaylayın. Eksik değerleri 07 bölümüne elle yazabilirsiniz.':'Görüntüdeki satırı öneriyle karşılaştırın. Eksi işaretlerini, virgülleri, birimleri ve doğru satırı kontrol edin. Yalnızca doğruladığınız hücreleri işaretleyin. Boş önerileri elle tamamlayabilirsiniz.');
  const original=el('details',bodyOCR);el('summary',original,'Tam görüntüyü ve okunan metni göster');
- let full=el('img',original);full.src=source.toDataURL();full.alt='Kaynak görüntü';full.style.width='100%';
+ original.open=frax;let full=el('img',original);full.src=source.toDataURL();full.alt='Kaynak görüntü';full.style.width='100%';
  el('pre',original,rows.map(r=>r.text).join('\n')).style.whiteSpace='pre-wrap';
  const cards=el('div',bodyOCR);
  function refresh(){
  let checked=boxes.filter(b=>b.box.checked);
  approve.disabled=!checked.length;approve.textContent=checked.length?'Seçilen '+checked.length+' hücreyi aktar':'Seçtiklerimi tabloya aktar';
- info.textContent=raw.length+' satır'+(isLab?'':' ve '+meta.length+' rapor bilgisi')+' eşleşti. Yalnızca işaretlediğiniz alanlar aktarılacak.'
+ info.textContent=frax?meta.length+' öneri bulundu. Yalnızca işaretledikleriniz aktarılacak.':raw.length+' satır'+(isLab?'':' ve '+meta.length+' rapor bilgisi')+' eşleşti. Yalnızca işaretlediğiniz alanlar aktarılacak.'
  }
  if(meta.length){
- let area=el('section',bodyOCR);bodyOCR.insertBefore(area,cards);el('h3',area,'DXA rapor bilgileri');
- el('p',area,'Rapor yaşı çekim tarihine ait olabilir. Güncel yaş ile aynıysa seçin.');
+ let area=el('section',bodyOCR);bodyOCR.insertBefore(area,cards);el('h3',area,frax?'FRAX sonuçları':'DXA rapor bilgileri');
+ el('p',area,frax?'Yaşı, işaretli cinsiyeti ve iki yüzdeyi görüntüden doğrulayın. FRAX yaşı ile güncel yaş farklı olabilir.':'Rapor yaşı çekim tarihine ait olabilir. Güncel yaş ile aynıysa seçin.');
  for(let {id,v,row} of meta){
  let cell=el('div',area,'','review'),l=el('label',cell),box=el('input',l);box.type='checkbox';el('span',l,' '+names[id]);
- let input=el(id==='sex'?'select':'input',cell);if(id==='sex')for(let x of ['Kadın','Erkek'])el('option',input,x);
+ let input=el($(id).options?'select':'input',cell);if($(id).options)for(const opt of $(id).options)el('option',input,opt.text).value=opt.value;
  input.value=v;input.autocomplete='off';input.setAttribute('aria-label','Rapordan '+names[id]);
  let before=val(id);el('small',cell,(before?'Mevcut değer: '+before+' / ':'')+'Kaynak: '+(sensitive(row.text)?v:row.text));
  boxes.push({id,input,box,before,meta:true});box.onchange=refresh;input.oninput=()=>{box.checked=false;refresh()}
@@ -213,8 +256,8 @@ function showCandidates(state,rows){
  menu.onchange=target;target()
  }
  if(isLab)raw.forEach(add);
- else areas.forEach((name,index)=>{const matches=raw.filter(r=>r.index===index);if(matches.length)matches.forEach(add);else add({index,values:[]})});
- let extra=el('button',bodyOCR,'Satır ekle');extra.onclick=()=>{add({index:0,values:[]});cards.lastChild.scrollIntoView({block:'center'})};refresh();
+ else if(!frax)areas.forEach((name,index)=>{const matches=raw.filter(r=>r.index===index);if(matches.length)matches.forEach(add);else add({index,values:[]})});
+ let extra=el('button',bodyOCR,'Satır ekle');extra.hidden=frax;extra.onclick=()=>{add({index:0,values:[]});cards.lastChild.scrollIntoView({block:'center'})};refresh();
  approve.onclick=()=>{
  if(state!==reading||pics[key]!==source)return;
  const edits=boxes.filter(b=>b.box.checked).map(b=>({...b,after:b.input.value.trim()}));
@@ -223,7 +266,7 @@ function showCandidates(state,rows){
  for(let e of edits){
  if(val(e.id)!==e.before){info.textContent='Form değişti. Görüntüyü tekrar okuyun.';return}
  const valid=e.meta?e.after.length>0&&e.after.length<=85&&!sensitive(e.after)&&(e.id!=='age'||(/^\d{1,3}$/.test(e.after)&&+e.after>0&&+e.after<=120)):isLab?/\d/.test(e.after)&&e.after.length<65&&!sensitive(e.after):e.j===2?/^\d[.,]\d{1,5}$/.test(e.after):/^[+−-]?\d{1,2}([.,]\d{1,3})?$/.test(e.after);
- if(!valid){info.textContent='Seçilen değeri kontrol edin: '+names[e.id];e.input.focus();return}
+ if(!valid||(['hip','mof','bmi','height','weight','fa'].includes(e.id)&&(!/^\d+(?:[.,]\d+)?$/.test(e.after)||(['hip','mof'].includes(e.id)&&Number(e.after.replace(',','.'))>100)||(e.id==='fa'&&!/^([4-8]\d|90)$/.test(e.after))))){info.textContent='Seçilen değeri kontrol edin: '+names[e.id];e.input.focus();return}
  }
  const n=edits.filter(e=>e.before&&e.before!==e.after).length;
  if(n&&!confirm(n+' dolu hücre değişecek. Seçtiğiniz değerler aktarılsın mı?'))return;
@@ -236,14 +279,11 @@ function showCandidates(state,rows){
 async function readPhoto(key){
  const source=pics[key];if(!source)return;
  const state={key,source};reading=state;
- bodyOCR.replaceChildren();title.textContent=key==='blood'?'Kan sonuçlarını kontrol et':'DXA ölçümlerini kontrol et';
+ bodyOCR.replaceChildren();title.textContent=baseKey(key)==='frax'?'FRAX sonucunu kontrol et':baseKey(key)==='blood'?'Kan sonuçlarını kontrol et':'DXA ölçümlerini kontrol et';
  info.textContent='Görüntü bu cihazda okunuyor. İlk kullanımda okuma motoru yüklenir.';
  approve.disabled=true;approve.textContent='Seçtiklerimi tabloya aktar';approve.onclick=null;reader.showModal();reader.scrollTop=0;
- try{let rows=await readTable(source,key!=='blood');
+ try{let rows=await readTable(source,!['blood','frax'].includes(baseKey(key)));
  if(reading===state&&source===pics[key])showCandidates(state,rows)
  }catch{if(reading===state)info.textContent='Görüntü okunamadı. Daha net bir PNG veya JPEG deneyin. İlk kullanımda internet bağlantısını kontrol edin.'}
-}
-for(let k of scanKeys){
- const btn=el('button',$('clear_'+k).parentNode,'Görüntüyü oku','main');btn.type='button';btn.id='read_'+k;btn.onclick=()=>readPhoto(k)
 }
 syncReaders();
