@@ -25,13 +25,25 @@ async function deck(review=false){
  let sp=sh(i)[j],body=all(sp,'txBody')[0],doc=slides[i],make=k=>doc.createElementNS(A,'a:'+k);
  all(body,'p').forEach(p=>p.remove());
  let bp=all(body,'bodyPr')[0];if(bp){bp.replaceChildren(make('normAutofit'));bp.setAttribute('anchor','t')}
+ let diagnoses=false;
  for(let t of text.split('\n')){
  let p=make('p'),pr=make('pPr'),r=make('r'),rp=make('rPr'),v=make('t');
  let bullet=t.startsWith('• ');
+ if(!bullet)diagnoses=t===names.hx;
+ if(bullet&&i===3&&j===0&&diagnoses){
+  const item=fold(t.slice(2));
+  if(!/^(?:\d|greft |pra |haftada |son |daha once |tedavi |takip |duzenli )/.test(item))rp.setAttribute('b','1')
+ }
+ if(bullet&&i===4&&/\b(?:kirigi|kirik|osteoporozu|osteoporoz oykusu)\b/.test(fold(t)))rp.setAttribute('b','1');
  pr.setAttribute('marL',bullet?235000:0);pr.setAttribute('indent',bullet?-210000:0);
  if(bullet){let bu=make('buChar');bu.setAttribute('char','•');pr.append(bu);t=t.slice(2)}
  else{pr.append(make('buNone'));if((i===3||i===4)&&t)rp.setAttribute('b','1')}
- rp.setAttribute('sz',size*100);rp.setAttribute('lang','tr-TR');v.textContent=t;r.append(rp,v);p.append(pr,r);body.append(p)}
+ rp.setAttribute('sz',size*100);rp.setAttribute('lang','tr-TR');v.textContent=t;r.append(rp,v);p.append(pr,r);body.append(p);
+ if(bullet&&diagnoses&&rp.getAttribute('b')==='1'&&t.includes(' (')){
+  const pos=t.indexOf(' (');v.textContent=t.slice(0,pos);
+  const tail=r.cloneNode(true);all(tail,'t')[0].textContent=t.slice(pos);all(tail,'rPr')[0].setAttribute('b','0');p.append(tail)
+ }
+ }
  }
  function table(i,prefix){
  let index=0;for(let t of all(slides[i],'tbl'))for(let row of all(t,'tr').slice(1)){
@@ -81,12 +93,26 @@ async function deck(review=false){
  for(const [anchor,ids] of [[6,['lum','fem','dxall']],[7,['frax']],[11,['blood']],[12,['dl','thor','lom','pa']]]){
   after[anchor]=[];
   for(const id of ids){
-   const keys=photoKeys(id);
-   keys.forEach((key,j)=>{
+   const keys=photoKeys(id),groups=[];
+   for(let k=0;k<keys.length;k++){
+    const a=pics[keys[k]],b=pics[keys[k+1]],pair=id==='blood'&&b&&a.width/a.height+b.width/b.height<=2.28;
+    groups.push(pair?[keys[k],keys[++k]]:[keys[k]])
+   }
+   groups.forEach((group,j)=>{
     const index=slides.length;slides.push(xml(parts[path(6)]));parts[rel(index)]=parts[rel(6)];
     after[anchor].push(index);sh(index).slice(1).forEach(a=>a.remove());
-    write(index,0,(id==='frax'?'FRAX sonucu':photoLabels[id])+(keys.length>1?'   '+(j+1)+' / '+keys.length:''),27);
-    insertPhoto(index,key,0,67,104,1146,575);slides[index].photos=[pics[key]]
+    const imgs=group.map(k=>pics[k]),n=imgs.length;
+    const ratio=imgs.reduce((sum,c)=>sum+c.width/c.height,0),portrait=n===1&&ratio<0.8;
+    const label=(id==='frax'?'FRAX sonucu':id==='blood'?'Kan sonuçları':photoLabels[id])+(groups.length>1?'   '+(j+1)+' / '+groups.length:'');
+    write(index,0,label,portrait?19:23);
+    place(sh(index)[0],20,5,portrait?320:1230,portrait?180:54);
+    const y=portrait?8:64,h=710-y,gap=14,w=portrait?600:1252-gap*(n-1);
+    const height=Math.min(h,w/ratio);let left=(1280-height*ratio-gap*(n-1))/2;
+    group.forEach((key,m)=>{
+     const width=height*imgs[m].width/imgs[m].height;
+     insertPhoto(index,key,m,left,y+(h-height)/2,width,height);left+=width+gap
+    });
+    slides[index].photos=imgs
    })
   }
  }
@@ -96,29 +122,73 @@ async function deck(review=false){
  results.forEach((k,j)=>{
   const valid=field(k)&&validAge(fa())&&num(k)>=0&&num(k)<=100;
   if(valid){
-   const chart=$(k+'Chart');slides[7].photos.push(chart);parts['ppt/media/image'+(j?'2':'')+'.png']=image(chart)
+   const chart=$(k+'Chart');
+   place(graphs[j],112+j*556,197,410,371.56);slides[7].photos.push(chart);parts['ppt/media/image'+(j?'2':'')+'.png']=image(chart)
   }else graphs[j].remove();
-  write(7,2+2*j,line(k),18);write(7,3+2*j,valid?$(k+'Result').textContent:'',14)
+  place(sh(7)[2+2*j],96+j*556,155,544,41);write(7,2+2*j,line(k),18);write(7,3+2*j,valid?$(k+'Result').textContent:'',14)
  });
  write(7,6,results.every(field)&&val('bmd')?$('overall').textContent:'',16);
  write(7,7,slides[7].photos.length?'NOGG 2024, Manual Data Entry ve Tablo 5. Birleşik Krallık eşikleri (%). '+(val('bmd')==='Hayır'?'KMY’siz FRAX.':'Renkli grafikler KMY dahilse geçerlidir. ')+(num('hip')>12&&val('bmd')!=='Hayır'?'Kalça grafiğinin üst sınırı genişletildi.':''):'',11);
  write(8,1,lines('smoke alcohol'),20);write(8,2,line('family'),20);write(9,1,lines('steroid duration infl dm meno liver endo mal'),18);
  write(10,1,lines('vit bind'),22);write(11,1,line('ldate'));write(11,2,line('wait'),16);table(11,'l');
  ['report','vertebra','grade','compare','extra'].forEach((k,j)=>write(13,j+1,line(k),17));
- // One section in form order. Keep each finding intact when continuing on another slide.
- const pages=[[]];let cost=0;
- const longGss=gssKeys.filter(field).length>15;
- for(const key of gssKeys.filter(field)){
-  const text=line(key),rows=text.split('\n').reduce((n,v)=>n+Math.ceil(v.length/80),0);
-  if(cost&&(cost+rows>15||(longGss&&key==='urine'&&cost>=7))){pages.push([]);cost=0}
-  pages.at(-1).push(text);cost+=rows
+ // Keep the fracture history and associated risk factors next to DXA if they fit.
+ const riskKeys=['smoke','alcohol','family'].filter(field);
+ const fxKeys=['fx','site','trauma','exclude'].filter(field);
+ const combined=fxKeys.concat(riskKeys);
+ const compact=combined.reduce((n,k)=>n+Math.ceil(line(k).length/31),0)<=15;
+ if(compact&&riskKeys.length){
+  const box=sh(5)[2];
+  sh(5).slice(3).forEach(n=>n.remove());place(box,834,174,392,495);
+  const text=[...fxKeys.map(line),'','Kırık risk faktörleri',...riskKeys.map(line)].join('\n').trim();
+  write(5,2,text,16);
+  for(const run of all(box,'r'))if(run.textContent==='Kırık risk faktörleri'||['fx','site','family'].some(k=>line(k)===run.textContent&&field(k)&&!/^(-|yok|hayir)/.test(fold(field(k)))))all(run,'rPr')[0].setAttribute('b','1');
+  write(8,1,'');write(8,2,'')
  }
- after[14]=[];
- pages.forEach((page,j)=>{
-  const i=j?slides.length:14;
-  if(j){slides.push(xml(parts[path(14)]));parts[rel(i)]=parts[rel(14)];after[14].push(i)}
-  write(i,0,'Geriatrik sendromlar'+(pages.length>1?'   '+(j+1)+' / '+pages.length:''),30);
-  write(i,1,page.join('\n'),18)
+ // Balance complete GSS findings across two text boxes. No finding is omitted.
+ const findings=gssKeys.filter(field);
+ const meter=document.createElement('canvas').getContext('2d');
+ function fitGss(size){
+  const heights=findings.map(k=>{
+   meter.font=(gssBold(k)?'bold ':'')+size*4/3+'px Arial';
+   let width=0,rows=1;
+   for(const word of line(k).split(/\s+/)){
+    const w=meter.measureText(word+' ').width;
+    if(width+w>538){rows++;width=0}
+    width+=w
+   }
+   return rows*size*1.8+6
+  });
+  let best=Infinity,split=0,used=0,total=heights.reduce((a,b)=>a+b,0);
+  heights.forEach((h,i)=>{used+=h;const height=Math.max(used,total-used);if(height<best){best=height;split=i+1}});
+  return {height:best,split}
+ }
+ let size=19,fit=fitGss(size);
+ while(size>10&&fit.height>548)fit=fitGss(--size);
+ write(14,0,'Geriatrik sendromlar',30);
+ const shape=sh(14)[1],parent=shape.parentNode;
+ shape.remove();
+ const columns=findings.length<=9&&fit.height<300?[findings]:[findings.slice(0,fit.split),findings.slice(fit.split)];
+ columns.forEach((keys,j)=>{
+  if(!keys.length)return;
+  const box=sh(6)[1].cloneNode(true);
+  all(box,'cNvPr')[0].setAttribute('id',80+j);parent.append(box);
+  place(box,58+j*594,121,columns.length===1?1164:576,560);
+  write(14,j+1,keys.map(line).join('\n'),size);
+  all(box,'p').forEach((p,n)=>{
+   const pr=all(p,'pPr')[0],spacing=slides[14].createElementNS(A,'a:spcAft'),points=slides[14].createElementNS(A,'a:spcPts');
+   points.setAttribute('val','340');spacing.append(points);pr.prepend(spacing);
+   const k=keys[n],bold=gssBold(k),run=all(p,'r')[0];
+   all(run,'rPr')[0].setAttribute('b',bold?'1':'0');
+   if(bold&&!val('em_'+k)){
+    const text=run.textContent,match=fold(text).match(/(?:yok\s*(?=\()|normal\.\s*|yok fakat\s+)/);
+    if(match){
+     const cut=match.index+match[0].length,tail=run.cloneNode(true);
+     all(run,'rPr')[0].setAttribute('b','0');all(run,'t')[0].textContent=text.slice(0,cut);
+     all(tail,'t')[0].textContent=text.slice(cut);p.append(tail)
+    }
+   }
+  })
  });
  write(15,1,'');table(15,'t');write(15,2,line('source'),16);write(15,3,line('unverified'),16);
  ['question','limits','choices'].forEach((k,j)=>write(16,j+1,line(k),19));write(17,1,val('decision'),22);
@@ -131,6 +201,18 @@ async function deck(review=false){
  let line=slides[i].createElementNS(A,'a:ln'+side);line.setAttribute('w','6350');
  let fill=slides[i].createElementNS(A,'a:solidFill'),color=slides[i].createElementNS(A,'a:srgbClr');color.setAttribute('val','000000');
  fill.append(color);line.append(fill);pr.insertBefore(line,all(pr,'solidFill').at(-1))}
+ }
+ let labIndex=0;
+ for(const tab of all(slides[11],'tbl'))for(const row of all(tab,'tr').slice(1)){
+  const cells=all(row,'tc'),idx=labIndex++;
+  if(priorityLabs.has(idx))for(const cell of cells.slice(0,2))for(const pr of all(cell,'rPr'))pr.setAttribute('b','1');
+  const sample=all(cells[1],'r')[0];
+  if(!sample)continue;
+  for(const part of labRuns(idx)){
+   const run=sample.cloneNode(true);all(run,'t')[0].textContent=part.text;
+   all(run,'srgbClr')[0].setAttribute('val',labColors[part.tone]||'000000');sample.before(run)
+  }
+  sample.remove()
  }
  // Retain only rows with measurements and columns with at least one entry.
  for(const i of [5,11,15])for(const frame of all(slides[i],'graphicFrame')){
@@ -146,11 +228,12 @@ async function deck(review=false){
   all(all(frame,'xfrm')[0],'ext')[0].setAttribute('cy',rows().reduce((a,r)=>a+Number(r.getAttribute('h')),0))
  }
  const order=[1];
- for(let i=1;i<=17;i++){
+ for(const i of [1,2,3,4,14,5,6,7,8,9,10,11,12,13,15,16,17]){
+  if(i===7)order.push(...after[7]);
   const content=sh(i).slice(i===2||i===3?0:1).some(n=>n.textContent.trim())||all(slides[i],'tbl').length;
   sh(i).filter(n=>!n.textContent.trim()).forEach(n=>n.remove());
   if(i>1&&(i===7?['mof','hip','fa','fdate','model','bmd','gc'].some(field):content))order.push(i);
-  order.push(...(after[i]||[]))
+  if(i!==7)order.push(...(after[i]||[]))
  }
  if(review)return [null,...order.map(i=>slides[i])];
  const presentation='ppt/presentation.xml',relationships='ppt/_rels/presentation.xml.rels',types='[Content_Types].xml';

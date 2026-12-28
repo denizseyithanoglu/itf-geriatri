@@ -32,7 +32,7 @@ const photoLabels={},baseKey=k=>k.split('__')[0],photoKeys=id=>Object.keys(pics)
 let loadingPhotos=0;
 function images(title,keys,target=null){
  const d=target||group(title);
- el('p',d,'Birden fazla PNG, JPEG veya WebP seçebilirsiniz. Eklenen her görüntü sunumda ayrı bir slaytta yer alır. Kimlik bilgilerini önceden silin.');
+ el('p',d,'Birden fazla PNG, JPEG veya WebP seçebilirsiniz. Uygun boyuttaki kan sonuçları sunumda yan yana gösterilir. Kimlik bilgilerini önceden silin.');
  const g=el('div',d,'','grid');
  for(const [id,k] of Object.entries(keys)){
   photoLabels[id]=k;
@@ -71,15 +71,80 @@ group('10   Böbrek yetmezliği','vit:Aktif D vitamini ve doz|bind:Fosfat bağla
 let lab=group('11   Laboratuvar ve kan sonuçları','ldate:Tetkik tarihi|wait:Bekleyen tetkikler ve istem tarihi');
 images('',{blood:'Kan sonuçları'},lab);
 grid(lab,'l',labs,['Tetkik','Sonuç ve birim','Referans aralığı']);
+el('small',lab,'Öncelikli tetkikler kalın gösterilir. Girilen referansın üstündeki değerler kırmızı, altındakiler mavi görünür. Aralık yoksa veya sonuç karşılaştırılamıyorsa renk verilmez. Birimlerin uyumunu kontrol edin.');
 let radio=group('12   Dorsolomber grafi ve diğer görüntüler','*radnote:Dorsolomber grafi bulguları');
 images('',{dl:'Dorsolomber grafi',thor:'Torakal lateral grafi',lom:'Lomber lateral grafi',pa:'PA akciğer grafisi'},radio);
 group('13   Radyoloji ve vertebra kırıkları','rdate:Çekim tarihi|rcenter:Görüntüleme merkezi|*report:Radyoloji görüşü ve tarihi|vertebra:Vertebra kırığı ve sayısı|grade:Seviye ve derece|compare:Önceki tetkiklerle karşılaştırma|extra:Ek bulgular (PA grafi, BT, MR)');
 const gssFields='fall:Düşme|fear:Düşme korkusu|balance:Baş dönmesi ve denge|frail:FRAIL / kırılganlık|app:İştah|loss:Kilo kaybı|ons:Oral beslenme desteği (ONS)|mna:MNA-SF|shortening:Boy kısalması|oral:Ağız, diş ve yutma|urine:Üriner inkontinans|fecal:Fekal inkontinans|constip:Kabızlık|sleep:Uyku|rudb:RUDB|memory:Unutkanlık|cog:MMSE / Mini-Cog|mood:Anhedoni|adl:GYA|iadl:EGYA|vision:Görme|hearing:İşitme ve KBB';
 const gss=group('14   Geriatrik sendromlar (GSS)',gssFields);
 const gssKeys=gssFields.split('|').map(f=>f.split(':')[0]);
+el('small',gss,'GSS, sunumda anamnezin hemen ardından tek slaytta yer alır. Otomatik vurguları aşağıdan değiştirebilirsiniz.');
+for(const k of gssKeys){
+ const l=$(k).parentNode,wrap=document.createElement('div');l.replaceWith(wrap);wrap.append(l);
+ const mode=el('select',wrap);mode.id='em_'+k;names[mode.id]=names[k]+' • vurgu';mode.setAttribute('aria-label',names[mode.id]);
+ el('option',mode,'Otomatik vurgu').value='';for(const t of ['Kalın','Normal'])el('option',mode,t);
+ mode.style.cssText='font-size:12px;padding:3px 8px;width:auto';
+ $(k).setAttribute('aria-label',names[k])
+}
 let tx=group('15   Osteoporoz tedavileri','source:Bilgi kaynağı|unverified:Kullanımı doğrulanamayan ilaçlar');
 grid(tx,'t',['Güncel','Güncel','Geçmiş','Geçmiş','Geçmiş','Geçmiş'],['Dönem','İlaç ve doz','Tarih ve süre','Son doz','İntolerans / bırakma nedeni']);
 group('16–17   Konsey sorusu ve karar','*question:Konseye yöneltilen soru|*limits:Tedaviyi etkileyen yakınmalar ve kısıtlılıklar|*choices:Tedavi seçenekleri|*decision:Konsey kararı');
+// Compare only measured, unambiguous numbers with the limits supplied for that test.
+const priorityLabs=new Set([1,2,4,5,6,8,9,10]);
+function labTone(value,reference){
+ const norm=s=>s.trim().replace(/[−–—]/g,'-').replace(/\s+/g,' ');
+ const numeric=s=>{
+  if(!/^[+-]?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:,\d{3})+\.\d+)$/.test(s))return NaN;
+  return Number(s.includes(',')&&s.includes('.')?(s.lastIndexOf(',')>s.lastIndexOf('.')?s.replaceAll('.','').replace(',','.'):s.replaceAll(',','')):s.replace(',','.'))
+ };
+ const v=norm(value),r=norm(reference),match=v.match(/^(?:[A-Za-zÇĞİÖŞÜçğıöşü]+\s*[:=]?\s*)?([+-]?\d[\d.,]*)(?:\s*([a-zA-Zµμ%⁹²³⁶0-9^/]+))?$/);
+ if(!match||/^(?:altinda|ustunde|yaklasik|negatif|pozitif|sonuc yok)\b/.test(fold(v)))return '';
+ const number=numeric(match[1]);if(!Number.isFinite(number))return '';
+ const range=r.match(/^([+-]?\d[\d.,]*)\s*-\s*([+-]?\d[\d.,]*)(?:\s*([a-zA-Zµμ%⁹²³⁶0-9^/]+))?$/);
+ const one=r.match(/^(<=|>=|<|>|≤|≥)\s*([+-]?\d[\d.,]*)(?:\s*([a-zA-Zµμ%⁹²³⁶0-9^/]+))?$/);
+ const ref=range||one;if(!ref||(ref[3]&&match[2]&&fold(ref[3])!==fold(match[2])))return '';
+ const bound=numeric(ref[2]);if(!Number.isFinite(bound))return '';
+ if(range){
+  const lo=numeric(range[1]);if(!Number.isFinite(lo)||lo>bound)return '';
+  return number<lo?'low':number>bound?'high':'normal'
+ }
+ const op=one[1];
+ return ['<','<=','≤'].includes(op)?(number>bound||op==='<'&&number===bound?'high':'normal'):(number<bound||op==='>'&&number===bound?'low':'normal')
+}
+function labRuns(i){
+ const value=val('l'+i+'_0'),ref=val('l'+i+'_1');
+ const values=value.split(/(\s*\/\s*)(?=\d)/),refs=ref.split(/\s*\/\s*(?=\d)/);
+ return values.map((text,n)=>({text,tone:n%2||values.length!==2*refs.length-1?'':labTone(text,refs[n/2])}))
+}
+const labColors={low:'0054C7',high:'C90000',normal:'000000'};
+function gssBold(k){
+ const v=fold(val(k)),manual=val('em_'+k);
+ if(!v)return false;
+ if(manual)return manual==='Kalın';
+ if(/^(?:-+|−|0|normal|yok|hayir|negatif|dogal|bagimsiz|bilinmiyor|belirtilmedi)[. ]*$/.test(v))return false;
+ if(/\b(?:fakat|ancak|ama)\b.*(?:mevcut|var|pozitif)|idrar cikisi yok|tolere edem|intolerans|planlan|sik uyuk|dalamiyor/.test(v))return true;
+ if(/\b(?:yok|degil|olmadi|olmamis|olmuyor|saptanmadi|normal|dogal|bilinmiyor|negatif)\b/.test(v))return false;
+ if(/^(?:bagimsiz|tam bagimsiz|kirilgan degil|risk yok)\b/.test(v))return false;
+ const score=v.match(/^(\d+)\s*\/\s*(\d+)$/);
+ if(score&&['adl','iadl'].includes(k))return +score[1]<+score[2];
+ if(/^(?:var|evet|pozitif|mevcut|[+]+)\b|^[+]+$|\b(?:bagimli|azalmis|bozuk|dusuk|kayip|dusmus|uykusuzluk|bas donmesi|denge bozuklugu|kirilgan|inkontinans|kotu|yetersiz|malnutrisyon|kabizlik|zorlanma|mevcut)\b/.test(v))return true;
+ return ['loss','fall','shortening'].includes(k)&&/^[1-9]\d*(?:[.,]\d+)?\s*(?:kg|kez|cm|defa)?$/.test(v)
+}
+function updateHighlights(){
+ labs.forEach((_,i)=>{
+  const a=$('l'+i+'_0'),tones=labRuns(i).filter(x=>x.text.trim()!=='/').map(x=>x.tone);
+  a.style.color='#'+(tones.every(t=>t===tones[0])&&labColors[tones[0]]||'000000');
+  a.closest('tr').firstChild.style.fontWeight=a.style.fontWeight=priorityLabs.has(i)?'700':'400'
+ });
+ for(const k of gssKeys)$(k).style.fontWeight=gssBold(k)?'700':'400'
+}
+function patientPoint(c,x,y,r){
+ c.save();c.beginPath();c.arc(x,y,r,0,Math.PI*2);
+ c.fillStyle='#FFEF00';c.fill();
+ c.strokeStyle='#fff';c.lineWidth=r*.55;c.stroke();
+ c.strokeStyle='#091930';c.lineWidth=r*.34;c.stroke();c.restore()
+}
+
 const num=k=>/^\d+(?:[.,]\d+)?$/.test(val(k))?Number(val(k).replace(',','.')):NaN;
 const thresholds=[[[3.4,7.3,8.8,11.7],[4.5,9.5,11.4,15.2],[6,12.2,14.6,19.4],[8.6,16.5,19.8,26.4],[11.1,20.3,24.4,32.5]],[[.23,.91,1.1,1.5],[.43,1.5,1.7,2.3],[.8,2.3,2.8,3.7],[1.4,3.5,4.2,5.6],[2.6,5.4,6.5,8.6]]];
 const fmt=v=>String(v).replace('.',','), fa=()=>num(val('fa')?'fa':'age'),validAge=a=>Number.isInteger(a)&&a>=50&&a<=90;
@@ -114,7 +179,7 @@ function measuredPlot(c,i,a,v,ok){
  }
  c.textAlign='center';c.fillStyle='#1c2d35';c.font='bold 16px Arial';c.fillText('Yaş (yıl)',201,393);
  if(ok){
-  const px=x(a),py=y(v);c.fillStyle='#073464';c.beginPath();c.arc(px,py,6,0,Math.PI*2);c.fill();c.lineWidth=2.2;c.strokeStyle='#fff';c.stroke();
+  patientPoint(c,x(a),y(v),10);
   c.fillStyle='#073464';c.font='bold 17px Arial';c.fillText([val('code'),a+' yaş','%'+fmt(v)].filter(Boolean).join('   ·   '),202,-5,355)
  }
  c.restore()
@@ -131,7 +196,7 @@ function chart(k,i){
  c.textAlign='center';for(let j=50;j<=90;j+=5)c.fillText(j,X(j),543);c.fillText('Yaş (yıl)',396,589);
 
  if(!mode)keys=[1,3];if(!mode||withB||!i)for(let j of keys){c.strokeStyle=c.fillStyle=['#17735a','#aa450d','#aa450d','#782473'][j];c.beginPath();[50,55,60,65,70,90].forEach((t,n)=>c.lineTo(X(t),Y(thresholds[i][Math.min(n,4)][j])));c.lineWidth=4;c.stroke();c.fillText(labels[j],150+keys.indexOf(j)*210,81)}
- if(ok){c.beginPath();c.arc(X(a),Y(v),11,0,7);c.fillStyle='#082d4b';c.fill();c.strokeStyle='white';c.stroke()}
+ if(ok)patientPoint(c,X(a),Y(v),17);
  c.restore()}
  let row=thresholds[i][Math.min(4,(a-50)/5)],level=-1,msg='Veri eksik';
  if(ok&&mode&&row){let [l,it,u,h]=row;level=v>=h?3:withB?v>=it?2:0:v>u?2:v>=l?1:0;
@@ -143,6 +208,7 @@ function chart(k,i){
  put(k+'Result',msg);return level
 }
 function update(){
+ updateHighlights();
  let h=num('height'),w=num('weight');$('bmi').placeholder=h>0&&w>0?fmt((w/(h/100)**2).toFixed(1)):'';
  let a=chart('mof',0),b=chart('hip',1);
  put('overall',!val('bmd')?'FRAX hesabında KMY kullanımı belirsiz. Genel sınıf verilmedi.':val('bmd')==='Hayır'?'KMY’siz değerlendirme. NOGG üzerinden doğrulayın.':a<0||b<0?'Genel risk sınıfı bekleniyor':'KMY ile genel grafik sınıfı — '+['Düşük','Orta','Yüksek','Çok yüksek'][Math.max(a,b)]);
@@ -152,7 +218,7 @@ function changed(){update();$('verified').checked=false;put('status','')}
 artReady.then(update).catch(()=>put('status','NOGG görselleri yüklenemedi.'));form.oninput=changed;form.onsubmit=e=>e.preventDefault();update();
 $('expand').onclick=()=>{let open=list.some(d=>!d.open);list.forEach(d=>d.open=open);put('expand',open?'Tümünü kapat':'Tümünü aç')};
 $('reset').onclick=()=>{if(confirm('Bu olgunun tüm bilgileri ve görüntüleri silinsin mi?')){form.reset();$('raw').value='';$('verified').checked=false;location.reload()}};
-const fold=s=>s.toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+function fold(s){return s.toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
 const aliases={age:'yaş|yaşı',sex:'cinsiyet|cinsiyeti',weight:'kilo|kilosu|ağırlık|vücut ağırlığı',height:'boy|boyu',bmi:'vkİ|bmi|vücut kitle indeksi',hx:'hast|hastalıklar|kronik hastalıklar|özgeçmiş|tanılar|ek hastalıklar',med:'ilaç|ilaçlar|ilaçları|kullandığı ilaçlar|tedavi|kullandığı ilaçları',stop:'kesilen|kesilen ilaçlar|bırakılan ilaçlar',ops:'op|ameliyat|operasyon|operasyonlar|ameliyatlar|op öyküsü',story:'anamnez|hikaye|öykü|hikayesi|kısa anamnez|kontrol',chief:'aktif yakınması|aktif yakınma|şikayet|şikayetler|aktif şikayetler|yakınma|başvuru nedeni',smoke:'sigara',alcohol:'alkol',fall:'düşme|düşme öyküsü|son 1 yılda düşme',frail:'frail|kırılganlık',app:'iştah azalması',loss:'kilo kaybı',mna:'mna-sf|mna sf|mnasf',adl:'gya|adl|bgya',iadl:'egya|iadl|i-adl',cog:'mmse|mini-cog|minicog',urine:'üriner inkontinans|idrar kaçırma',fecal:'fekal inkontinans',constip:'kabızlık',memory:'unutkanlık',sleep:'uyku sorunu|uyku bozukluğu',fx:'frajilite kırığı|kırık öyküsü',site:'kırık bölgesi',family:'ebeveynde kalça kırığı',steroid:'steroid|glukokortikoid|kortikosteroid',mof:'frax majör|majör kırık riski|majör osteoporotik kırık riski|majör|mof|major kırık',hip:'frax kalça|kalça kırık riski|kalça kırığı riski|kalça|hip',report:'radyoloji|radyoloji raporu',dxdate:'dxa tarihi',ldate:'tetkik tarihi|laboratuvar tarihi',t0_0:'mevcut osteoporoz tedavisi|mevcut op tedavisi',t2_0:'geçmiş op tedavisi|önceki osteoporoz tedavisi',question:'konsey sorusu|danışılma nedeni'};
 const labAlias=['üre|bun','kreatinin|kre|cr','egfr|gfr|ckd-epi','albümin|alb','kalsiyum|ca','d.ca|düzeltilmiş ca|düzeltilmiş kalsiyum|düz ca','fosfor|p','magnezyum|mg','25-oh d|25-oh d vitamini|25 hidroksi vitamin d|vit d|d vitamini|25(oh)d','pth','alp','b-alp|bone alp','beta-ctx|ctx|β-ctx','24 saat idrar ca','24 saat idrar kreatinin','spot idrar ca','spot idrar kreatinin','hemogram','sedim|sedimantasyon','crp','tft','akş','hba1c','kcft'];
 labAlias.forEach((a,i)=>aliases['l'+i+'_0']=a);

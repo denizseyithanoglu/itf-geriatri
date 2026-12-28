@@ -34,13 +34,20 @@ let current=1,previewSlides;
 function previewPage(){
  let page=$('page');page.replaceChildren();put('number',current+' / '+(previewSlides.length-1));$('back').disabled=current===1;$('next').disabled=current===previewSlides.length-1;
  let sl=previewSlides[current];
- for(let [i,sp] of all(sl,'sp').entries()){
- let txt=all(sp,'p').map(p=>(all(p,'buChar').length?'• ':'')+all(p,'t').map(t=>t.textContent).join('')).join('\n').trim();
- if(txt){let n=el(i?'p':'h3',page,txt);n.style.whiteSpace='pre-wrap';n.style.overflowWrap='anywhere'}
+ function paint(parent,source){
+ for(const run of all(source,'r')){
+  const style=all(run,'rPr')[0],text=all(run,'t').map(t=>t.textContent).join('');
+  const span=el(style?.getAttribute('b')==='1'?'strong':'span',parent,text);
+  const color=style&&all(style,'srgbClr')[0]?.getAttribute('val');if(color)span.style.color='#'+color
  }
- for(let table of all(sl,'tbl')){let t=el('table',el('div',page,'','scroll'));all(table,'tr').forEach((tr,i)=>{let row=el('tr',t);for(let td of all(tr,'tc'))el(i?'td':'th',row,all(td,'t').map(x=>x.textContent).join(''))})}
+ }
+ for(let [i,sp] of all(sl,'sp').entries()){
+ const n=el(i?'p':'h3',page);n.style.whiteSpace='pre-wrap';n.style.overflowWrap='anywhere';
+ for(const p of all(sp,'p')){const row=el('div',n,all(p,'buChar').length?'• ':'');paint(row,p)}
+ }
+ for(let table of all(sl,'tbl')){let t=el('table',el('div',page,'','scroll'));all(table,'tr').forEach((tr,i)=>{let row=el('tr',t);for(let td of all(tr,'tc'))paint(el(i?'td':'th',row),td)})}
  let imgs=sl.photos||[];
- let g=el('div',page,'','grid');for(let c of imgs.filter(Boolean)){let im=el('img',g);im.style.width='100%';im.src=c.toDataURL()}
+ let g=el('div',page,'','grid');if(imgs.length===1)g.style.gridTemplateColumns='1fr';for(let c of imgs.filter(Boolean)){let im=el('img',g);im.style.width='100%';im.src=c.toDataURL()}
  $('view').scrollTop=0
 }
 $('preview').onclick=async()=>{try{previewSlides=await deck(true);current=1;previewPage();$('view').showModal()}catch{put('status','Önizleme açılamadı. Güncel bir tarayıcı kullanın.')}};
