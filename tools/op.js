@@ -25,14 +25,14 @@ let bone=group('05   DXA ölçümleri ve kırık öyküsü','dxdate:DXA tarihi|c
 grid(bone,'d',areas,['Bölge','T-skoru','Z-skoru','KMY (g/cm²)']);
 function images(title,keys,target=null){
  let d=target||group(title);
- el('p',d,'Sonuçları yazabilir, görüntü ekleyebilir veya ikisini birlikte kullanabilirsiniz. Fotoğraflar sunuma doğrudan eklenir. Görüntüden metin okunmaz.');
+ el('p',d,'Sonuçları yazabilir, görüntü ekleyebilir veya ikisini birlikte kullanabilirsiniz. Fotoğraflar sunuma doğrudan eklenir.'+(keys.dl?'':' Değerleri tabloya aktarmadan önce görüntüyle karşılaştırıp onaylayın.'));
  let g=el('div',d,'','grid');
  for(let [id,k] of Object.entries(keys)){
  let box=el('div',g),l=el('label',box,k),a=el('input',l),im=el('img',l,'','preview');a.type='file';a.accept='image/png,image/jpeg';a.id=id;
  const clear=el('button',box,'Görüntüyü kaldır');clear.type='button';clear.hidden=true;clear.id='clear_'+id;
- clear.onclick=()=>{delete pics[id];a.value='';im.removeAttribute('src');clear.hidden=true;changed()};
- a.onchange=async()=>{clear.hidden=true;delete pics[id];im.removeAttribute('src');let file=a.files[0];if(!file)return;
- try{let b=await createImageBitmap(file);if(file!==a.files[0])return;let c=document.createElement('canvas'),m=Math.min(1,2000/Math.max(b.width,b.height));c.width=b.width*m;c.height=b.height*m;c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();im.src=c.toDataURL();pics[id]=c;clear.hidden=false;changed()}
+ clear.onclick=()=>{delete pics[id];a.value='';im.removeAttribute('src');clear.hidden=true;changed();syncReaders()};
+ a.onchange=async()=>{clear.hidden=true;delete pics[id];syncReaders();im.removeAttribute('src');let file=a.files[0];if(!file)return;
+ try{let b=await createImageBitmap(file);if(file!==a.files[0])return;let c=document.createElement('canvas'),m=Math.min(1,2000/Math.max(b.width,b.height));c.width=b.width*m;c.height=b.height*m;c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();im.src=c.toDataURL();pics[id]=c;clear.hidden=false;changed();syncReaders();if(scanKeys.includes(id)&&$('ocrAuto').checked&&!reader.open)readPhoto(id)}
  catch{a.value='';alert('Görüntü okunamadı. PNG veya JPEG seçin.')}}}
  el('small',d,'Kimlik bilgilerini önceden silin. Görüntüler sunum için en çok 2000 piksele ölçeklenir.')
 }

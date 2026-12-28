@@ -23,7 +23,7 @@ $('localFile').onchange=async e=>{
  form.reset();$('erase').click();prior=[];$('undo').disabled=true;
  for(let k of slots){delete pics[k];$('clear_'+k).hidden=!loaded[k];let im=$(k).nextElementSibling;im.removeAttribute('src');if(loaded[k]){pics[k]=loaded[k];im.src=loaded[k].toDataURL()}}
  for(let [k,v] of Object.entries(obj.fields))$(k).value=v;
- changed();put('fileStatus','Hasta dosyası açıldı. '+Object.keys(obj.fields).length+' alan, '+Object.keys(loaded).length+' görüntü. Önizle ile slaytları inceleyebilirsiniz.')
+ changed();syncReaders(true);put('fileStatus','Hasta dosyası açıldı. '+Object.keys(obj.fields).length+' alan, '+Object.keys(loaded).length+' görüntü. Önizle ile slaytları inceleyebilirsiniz.')
  }catch{put('fileStatus','Dosya açılamadı. Kimlik bilgilerini ve olgu dosyası biçimini kontrol edin.')}
 };
 let current=1,previewSlides;
