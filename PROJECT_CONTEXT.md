@@ -1,6 +1,6 @@
 # İTF Geriatri — project context
 
-Updated: 2026-12-24. Keep this file short and update only when project structure or important decisions change.
+Updated: 2026-12-28. Keep this file short and update only when project structure or important decisions change.
 
 ## Project
 - Repository: https://github.com/denizseyithanoglu/itf-geriatri (default branch: `main`)
@@ -8,6 +8,7 @@ Updated: 2026-12-24. Keep this file short and update only when project structure
 - Static GitHub Pages website for İstanbul Tıp Fakültesi Geriatri, with Turkish/English content.
 
 ## Key locations
+- Osteoporosis board: `tools/osteoporoz-konseyi.html` under FRAX. `op.js` handles local note review and NOGG 2024 Table 5, `op-export.js` fills the anonymous 17-slide template in `op-model.js` (gzip/base64 XML). No patient storage or uploads.
 - Homepage and public sections: `index.html`, `hastalar.html`, `hekimler.html`, and related root-level HTML pages.
 - Online comprehensive geriatric assessment (KGD): `tools/kgd.html`.
 - KGD appointment and follow-up forms: `tools/ilk-muayene.*`, `tools/kontrol-takip.*`.
