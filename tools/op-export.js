@@ -15,6 +15,50 @@ function zip(parts){
  return new Blob([...body,...directory,words(0x4b50,0x0605,0,0,count,count,length,length>>>16,offset,offset>>>16,0)],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'})
 }
 const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)),xml=t=>new DOMParser().parseFromString(t,'application/xml'),all=(n,k)=>Array.from(n.getElementsByTagNameNS('*',k)),serialize=x=>new XMLSerializer().serializeToString(x);
+// GIFs belong only to the current session. Never send them through the PNG
+// canvas, OCR, draft storage, or JSON export.
+const mrClips=new Map();
+function setupMR(){
+ const area=el('div',radio);
+ el('h3',area,'Lomber MRG');
+ el('p',area,'Her karede kimlik bilgilerini kontrol edin. Her yön için bir hareketli GIF seçebilirsiniz (en fazla 32 MB). GIF’ler yalnızca bu oturumda ve indirdiğiniz PowerPoint sunumunda yer alır. Taslak veya JSON açtığınızda GIF’leri yeniden seçin.');
+ const grid=el('div',area,'','grid');
+ for(const [key,title] of [['sag','Lomber MRG (sagittal)'],['ax','Lomber MRG (aksiyel)']]){
+  const box=el('div',grid),pick=el('input',el('label',box,title));
+  pick.type='file';pick.accept='image/gif';pick.id='mr-'+key;
+  const note=el('p',box),view=el('div',box),remove=el('button',box,'GIF’i kaldır');
+  note.setAttribute('role','status');remove.type='button';remove.hidden=true;
+  let revision=0;
+  function clear(){
+   revision++;pick.value='';view.replaceChildren();remove.hidden=true;note.textContent='';
+   const old=mrClips.get(key);if(old)URL.revokeObjectURL(old.url);
+   mrClips.delete(key);
+  }
+  remove.onclick=()=>{clear();changed()};
+  form.addEventListener('reset',clear);
+  pick.onchange=async()=>{
+   const f=pick.files[0];if(!f)return;
+   clear();changed();const ticket=revision;
+   let url;loadingPhotos++;pick.disabled=true;
+   try{
+    if(f.size>32*1024*1024)throw Error();
+    const data=new Uint8Array(await f.arrayBuffer());
+    if(!/^GIF8[79]a$/.test(String.fromCharCode(...data.slice(0,6))))throw Error();
+    const w=data[6]+256*data[7],h=data[8]+256*data[9];
+    if(!w||!h||w*h>16777216)throw Error();
+    url=URL.createObjectURL(new Blob([data],{type:'image/gif'}));
+    const im=new Image();im.src=url;im.alt=title;im.style.cssText='width:100%;max-height:340px;object-fit:contain';
+    await im.decode();
+    if(ticket!==revision)return;
+    mrClips.set(key,{title,data,width:w,height:h,url,toDataURL(){return this.url}});
+    url=null;view.append(im);remove.hidden=false;note.textContent='Slayt gösterisinde hareketi kontrol edin.';
+   }catch{if(ticket===revision)note.textContent='GIF okunamadı. Geçerli bir GIF seçin (en fazla 32 MB ve 16 megapiksel).'}
+   finally{if(url)URL.revokeObjectURL(url);loadingPhotos--;pick.disabled=false;changed()}
+  }
+ }
+}
+setupMR();
+
 async function deck(review=false){
  await artReady;update();
  const buffer=new Blob([bytes(packed)]).stream().pipeThrough(new DecompressionStream('gzip')),parts=JSON.parse(await new Response(buffer).text());
@@ -156,8 +200,8 @@ async function deck(review=false){
  for(let [k,v] of Object.entries({x,y,cx:w,cy:h}))all(tr,k.startsWith('c')?'ext':'off')[0].setAttribute(k,Math.round(v*9525))
  }
  function insertPhoto(index,key,j,x,y,width,height){
- const c=pics[key],file='ppt/media/'+key+'.png',rel='ppt/slides/_rels/slide'+index+'.xml.rels',rels=xml(parts[rel]);
- parts[file]=image(c);
+ const clip=mrClips.get(key),c=clip||pics[key],file='ppt/media/'+key+(clip?'.gif':'.png'),rel='ppt/slides/_rels/slide'+index+'.xml.rels',rels=xml(parts[rel]);
+ parts[file]=clip?clip.data:image(c);
  let row=rels.documentElement.appendChild(rels.createElementNS(rels.documentElement.namespaceURI,'Relationship'));
  row.setAttribute('Id','r'+key);row.setAttribute('Target','/'+file);row.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/image');
  parts[rel]=serialize(rels);
@@ -193,6 +237,14 @@ async function deck(review=false){
     slides[index].photos=imgs
    })
   }
+ }
+ for(const key of ['sag','ax']){
+  const clip=mrClips.get(key);if(!clip)continue;
+  const i=slides.length;slides.push(xml(parts[path(6)]));parts[rel(i)]=parts[rel(6)];
+  sh(i).slice(1).forEach(a=>a.remove());
+  write(i,0,clip.title,23);place(sh(i)[0],20,5,1230,54);
+  insertPhoto(i,key,0,16,64,1248,646);
+  slides[i].photos=[clip];after[12].push(i)
  }
  const results=['mof','hip'],graphs=all(slides[7],'pic');
  slides[7].photos=[];
@@ -316,6 +368,10 @@ async function deck(review=false){
  if(review)return [null,...order.map(i=>slides[i])];
  const presentation='ppt/presentation.xml',relationships='ppt/_rels/presentation.xml.rels',types='[Content_Types].xml';
  const main=xml(parts[presentation]),rels=xml(parts[relationships]),manifest=xml(parts[types]);
+ if(mrClips.size&&!all(manifest,'Default').some(e=>e.getAttribute('Extension')?.toLowerCase()==='gif')){
+  const root=manifest.documentElement,t=manifest.createElementNS(root.namespaceURI,'Default');
+  t.setAttribute('Extension','gif');t.setAttribute('ContentType','image/gif');root.prepend(t)
+ }
  const list=all(main,'sldIdLst')[0],sid=list.firstElementChild.cloneNode(false);
  const relation=all(rels,'Relationship').find(n=>n.getAttribute('Type').endsWith('/slide')).cloneNode(false);
  const override=all(manifest,'Override').find(n=>n.getAttribute('PartName')==='/'+path(1)).cloneNode(false);
@@ -348,7 +404,7 @@ async function deck(review=false){
 }
 $('download').onclick=async()=>{
  const warn=t=>put('status',t);
- if(!Object.keys(pics).length&&!Object.keys(names).some(k=>$(k).type!=='hidden'&&val(k)))return warn('Sunum için önce en az bir alan doldurun.');
+ if(!mrClips.size&&!Object.keys(pics).length&&!Object.keys(names).some(k=>$(k).type!=='hidden'&&val(k)))return warn('Sunum için önce en az bir alan doldurun.');
  if(!$('verified').checked)return warn('Önce formun sonundaki kontrol kutusunu işaretleyin.');
  if(Object.keys(names).some(k=>sensitive(val(k))||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(val(k))))return warn('Olası kimlik bilgisi veya geçersiz karakter var. Alanları kontrol edin.');
  if(['mof','hip'].some(k=>val(k)&&!(num(k)>=0&&num(k)<=100&&validAge(fa()))))return warn('FRAX yaşı veya yüzdesi geçersiz. 07 bölümünü kontrol edin.');
@@ -358,3 +414,4 @@ $('download').onclick=async()=>{
  }catch(e){warn('PowerPoint oluşturulamadı. Güncel bir tarayıcı kullanın.');console.error(e.name)}
  finally{$('download').disabled=false}
 };
+
